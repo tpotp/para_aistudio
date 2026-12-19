@@ -1,0 +1,8 @@
+{
+  "id": "comfyui",
+  "name": "ComfyUI LTX-2.3 (3D Audio/Video)",
+  "version": "1.0.0",
+  "runtime": "python",
+  "entrypoint": "run.py",
+  "description": "Procesa video con workflow LTX-2.3 CrossView-Warp 3D en ComfyUI (auto horizontal/vertical según el video)."
+}

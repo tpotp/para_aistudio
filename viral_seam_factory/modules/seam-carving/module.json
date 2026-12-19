@@ -1,0 +1,8 @@
+{
+  "id": "seam-carving",
+  "name": "Seam Carving (Seam Carving)",
+  "version": "1.0.0",
+  "runtime": "python",
+  "entrypoint": "run.py",
+  "description": "Deformación líquida audio-reactiva cuadro por cuadro (GPU/CPU)."
+}

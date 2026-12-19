@@ -1,0 +1,8 @@
+.env
+.venv/
+work/
+client_secrets.json
+token.json
+.kaggle/
+__pycache__/
+*.py[cod]

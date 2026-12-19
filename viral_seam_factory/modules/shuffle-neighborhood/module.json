@@ -1,0 +1,8 @@
+{
+  "id": "shuffle-neighborhood",
+  "name": "Shuffle Neighborhood",
+  "version": "1.0.0",
+  "runtime": "python",
+  "entrypoint": "run.py",
+  "description": "Mezcla rítmica de segmentos y audio glitch."
+}

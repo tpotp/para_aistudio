@@ -1,0 +1,8 @@
+{
+  "id": "comfyui-cpu-edit",
+  "name": "ComfyUI CPU Edit (Ligero)",
+  "version": "1.0.0",
+  "runtime": "python",
+  "entrypoint": "run.py",
+  "description": "Edición ligera de video en ComfyUI (100% CPU, sin GPU) para validar el pipeline completo y publicar en YouTube."
+}

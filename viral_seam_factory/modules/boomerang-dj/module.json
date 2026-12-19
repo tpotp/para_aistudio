@@ -1,0 +1,8 @@
+{
+  "id": "boomerang-dj",
+  "name": "Boomerang DJ",
+  "version": "1.0.0",
+  "runtime": "python",
+  "entrypoint": "run.py",
+  "description": "Rebotes y cortes estilo DJ sobre tramos del video."
+}

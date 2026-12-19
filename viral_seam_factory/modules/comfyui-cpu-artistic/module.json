@@ -1,0 +1,8 @@
+{
+  "id": "comfyui-cpu-artistic",
+  "name": "ComfyUI AI Artístico (CPU)",
+  "version": "1.0.0",
+  "runtime": "python",
+  "entrypoint": "run.py",
+  "description": "Transformación artística real en ComfyUI (100% CPU) con modelos ONNX: Anime Shinkai/Ghibli/Paprika y Pintura (Rain Princess, Mosaic, Candy, Udnie, Pointilism)."
+}

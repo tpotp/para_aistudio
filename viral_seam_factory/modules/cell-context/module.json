@@ -1,0 +1,7 @@
+{
+  "id": "cell-context",
+  "name": "Contexto Torneo de Cell Chile",
+  "version": "1.0.0",
+  "runtime": "bash",
+  "entrypoint": "run.sh"
+}

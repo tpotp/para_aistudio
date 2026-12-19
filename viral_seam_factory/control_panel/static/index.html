@@ -1,0 +1,1521 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Seam Carving Viral Factory CRUD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div id="loginBox" class="max-w-md mx-auto mt-24 bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl hidden">
+    <h1 class="text-2xl font-bold text-amber-400 mb-2">Seam Carving Factory</h1>
+    <p class="text-slate-400 text-sm mb-6">Panel CRUD de control (Kaggle $0 + YouTube API)</p>
+    <input id="lUser" class="w-full mb-3 p-3 rounded-lg bg-slate-800 border border-slate-700" placeholder="Usuario" value="admin" />
+    <input id="lPass" type="password" class="w-full mb-4 p-3 rounded-lg bg-slate-800 border border-slate-700" placeholder="Contraseña" />
+    <button onclick="doLogin()" class="w-full py-3 rounded-lg bg-amber-400 text-slate-950 font-bold hover:bg-amber-300">Iniciar sesión</button>
+    <p id="lErr" class="text-red-400 text-sm mt-3"></p>
+  </div>
+
+  <div id="appBox" class="hidden max-w-7xl mx-auto p-4 md:p-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4 mb-6">
+      <div>
+        <h1 class="text-xl md:text-2xl font-extrabold text-amber-400">Seam Carving Viral Video Factory</h1>
+        <p class="text-xs text-slate-400">Busca tendencias, previsualiza, transforma y publica en YouTube</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="headerGpuPill" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">GPU: verificando...</span>
+        <button onclick="showTab('comfy')" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">🎨 ComfyUI Kaggle</button>
+        <button onclick="toggleKaggleTokenBox(true)" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">🔑 Token Kaggle</button>
+        <button onclick="showTab('disc')" class="px-3 py-2 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold">▶ Run Now</button>
+        <a href="https://studio.youtube.com" target="_blank" rel="noopener noreferrer" class="px-3 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-xs font-bold">Abrir YouTube Studio ↗</a>
+        <button onclick="kaggleAction('/api/kaggle/push')" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold">↑ Push a Kaggle</button>
+        <button onclick="kaggleAction('/api/kaggle/pull')" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-bold">↓ Pull desde Kaggle</button>
+        <button onclick="kaggleAction('/api/kaggle/run-kernel')" class="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-xs font-bold">▶ Lanzar Notebook Kaggle</button>
+        <button onclick="doLogout()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">Salir</button>
+      </div>
+    </header>
+
+    <div id="kaggleTokenBanner" class="hidden mb-5 bg-amber-950/70 border border-amber-500/60 rounded-xl p-4 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div id="kaggleTokenTitle" class="font-bold text-amber-300 text-sm">🔑 Token de Kaggle (verificar o renovar)</div>
+          <p class="text-xs text-amber-100/90">
+            1) Abre <a href="https://www.kaggle.com/settings/api" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-amber-300">kaggle.com/settings/api ↗</a>
+            · 2) En <b>API</b> pulsa <b>Generate New Token</b>
+            · 3) Pégalo abajo y pulsa <b>Guardar y probar</b> (se guarda en <code>.env</code> y <code>~/.kaggle/access_token</code>).
+          </p>
+        </div>
+        <button onclick="toggleKaggleTokenBox(false)" class="text-xs text-slate-300 hover:text-white px-2 py-1 rounded bg-slate-800">Cerrar</button>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <input id="kaggleTokenInput" type="password" class="flex-1 min-w-[260px] p-2.5 rounded-lg bg-slate-950 border border-amber-500/40 text-sm" placeholder="KGAT_..." />
+        <button onclick="saveKaggleToken()" class="px-4 py-2.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold">Guardar y probar</button>
+        <span id="kaggleTokenMsg" class="text-xs text-amber-200"></span>
+      </div>
+    </div>
+
+    <nav class="flex flex-wrap gap-2 mb-6">
+      <button data-tab="dash" onclick="showTab('dash')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Dashboard</button>
+      <button data-tab="disc" onclick="showTab('disc')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Descubrimiento</button>
+      <button data-tab="clips" onclick="showTab('clips')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Biblioteca</button>
+      <button data-tab="jobs" onclick="showTab('jobs')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Procesamiento</button>
+      <button data-tab="pubs" onclick="showTab('pubs')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Publicaciones</button>
+      <button data-tab="lic" onclick="showTab('lic')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Licencias</button>
+      <button data-tab="modules" onclick="showTab('modules')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Módulos</button>
+      <button data-tab="comfy" onclick="showTab('comfy')" class="tabBtn px-4 py-2 rounded-lg bg-indigo-900/70 hover:bg-indigo-800 text-sm font-semibold">ComfyUI Kaggle</button>
+      <button data-tab="cfg" onclick="showTab('cfg')" class="tabBtn px-4 py-2 rounded-lg bg-slate-800 text-sm font-semibold">Configuración</button>
+    </nav>
+
+    <section id="tab-dash" class="tabSec space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div>
+          <h2 class="font-bold text-lg text-amber-300">Monitor en vivo · Kaggle y YouTube</h2>
+          <p id="dashGlobalState" class="text-xs text-slate-400">Verificando si hay procesos activos en Kaggle...</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">💡 Las corridas normales corren en segundo plano en <b class="text-slate-300">VideoTube</b>: puedes cerrar Kaggle/Chrome. Solo mantén la pestaña abierta para ComfyUI interactivo.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="dashGlobalPill" class="text-xs px-3 py-1.5 rounded-full font-bold bg-slate-800 text-slate-300">Verificando...</span>
+          <button onclick="loadLiveStatus(true)" class="px-3 py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-xs font-bold">↻ Actualizar ahora</button>
+        </div>
+      </div>
+
+      <div id="dashAdvisorBanner" class="hidden rounded-xl border p-4 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="dashAdvisorTitle" class="font-bold text-sm"></div>
+          <div class="flex flex-wrap gap-2">
+            <a id="dashAdvisorKaggleLink" href="https://www.kaggle.com/code/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Abrir VideoTube en Kaggle ↗</a>
+            <button type="button" onclick="resetDashRun()" class="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-600 text-white text-xs font-bold">Destrabar panel</button>
+          </div>
+        </div>
+        <ul id="dashAdvisorSteps" class="text-xs space-y-1 list-disc list-inside opacity-95"></ul>
+      </div>
+
+      <div id="dashLiveTimeline" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-bold text-slate-300 uppercase tracking-wider">Mapa en vivo del pipeline</div>
+          <div id="dashLiveMeta" class="text-[11px] text-slate-400">En espera de una corrida...</div>
+        </div>
+        <div id="dashStepRail" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]"></div>
+      </div>
+
+      <div id="dashLiveCards" class="grid md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-amber-300">Probar o ejecutar ahora</h3>
+            <p class="text-xs text-slate-400">Busca videos horizontales o verticales en YouTube, elige el rango Inicio/Fin, encadena módulos (ComfyUI adapta la orientación solo) y sube a tu canal.</p>
+          </div>
+          <span id="dashRunBadge" class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-300">En espera</span>
+        </div>
+        <form onsubmit="runDashNow(event)" class="space-y-3">
+          <div class="flex flex-wrap gap-2 items-end">
+            <div class="flex-1 min-w-[220px]">
+              <label for="dashQuery" class="block text-[11px] text-slate-400 mb-1">Tema / búsqueda YouTube</label>
+              <input id="dashQuery" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm" placeholder="Ej.: funny ferrets" maxlength="200" />
+            </div>
+            <button type="button" onclick="searchDashYouTube()" class="px-4 py-2.5 bg-sky-700 hover:bg-sky-600 text-white rounded-lg font-bold text-sm shrink-0">🔍 Buscar videos</button>
+          </div>
+          <div class="flex flex-wrap gap-2 items-end">
+            <div class="w-24">
+              <label for="dashStartSec" class="block text-[11px] text-slate-400 mb-1">Inicio (s)</label>
+              <input id="dashStartSec" type="number" min="0" step="1" placeholder="0" oninput="syncDashDurationFields()" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+            </div>
+            <div class="w-24">
+              <label for="dashEndSec" class="block text-[11px] text-slate-400 mb-1">Fin (s)</label>
+              <input id="dashEndSec" type="number" min="1" step="1" placeholder="auto" oninput="syncDashDurationFields()" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
+            </div>
+            <div id="dashLongSecWrap" class="w-28">
+              <label for="dashLongSec" class="block text-[11px] text-slate-400 mb-1">Horizontal (s)</label>
+              <input id="dashLongSec" type="number" min="5" max="3600" value="60" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm disabled:opacity-40" required />
+            </div>
+            <div id="dashShortSecWrap" class="w-24">
+              <label for="dashShortSec" class="block text-[11px] text-slate-400 mb-1">Short (s)</label>
+              <input id="dashShortSec" type="number" min="5" max="59" value="30" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm disabled:opacity-40" required />
+            </div>
+            <button type="button" onclick="applyMonetizationPreset()" class="px-3 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg font-bold text-xs shrink-0" title="Aplica la regla óptima de monetización: Horizontal ≥ 8:30 (mid-rolls) + Short 40s (embudo al video completo)">💰 Preset 8:30 / 40s</button>
+            <div class="flex-1 min-w-[180px]">
+              <label for="dashPrivacy" class="block text-[11px] text-slate-400 mb-1">Visibilidad</label>
+              <select id="dashPrivacy" class="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm">
+                <option value="private">Privado (prueba segura)</option>
+                <option value="preview">Solo preview aquí</option>
+                <option value="public">Publicar ahora (público)</option>
+              </select>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button id="dashRunBtn" class="px-4 py-2.5 bg-amber-400 text-slate-950 rounded-lg font-bold text-sm hover:bg-amber-300">▶ Ejecutar</button>
+              <button id="dashResetBtn" type="button" onclick="resetDashRun()" class="hidden px-3 py-2.5 bg-red-700 hover:bg-red-600 text-white rounded-lg font-bold text-xs" title="Libera el botón Ejecutar si una corrida quedó trabada en cola">Destrabar</button>
+            </div>
+          </div>
+          <div id="dashPickedVideo" class="hidden text-xs bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 flex items-center justify-between gap-2"></div>
+          <div id="dashSearchResults" class="hidden grid md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto"></div>
+          <div class="space-y-1.5 text-xs">
+            <div class="text-slate-400">Cadena de módulos (marca y ordena con ↑ ↓; incluye <b>comfyui</b> para versión 3D):</div>
+            <div id="dashModulePicker" class="flex flex-wrap gap-2"></div>
+          </div>
+        </form>
+        <div class="w-full h-2.5 bg-slate-800 rounded overflow-hidden"><div id="dashProgressBar" class="h-full bg-amber-400 transition-all" style="width:0%"></div></div>
+        <div class="flex justify-between text-xs text-slate-400"><span id="dashProgressMsg">Sin ejecución activa</span><span id="dashProgressPct">0%</span></div>
+        <div id="dashUploadProgress" class="hidden space-y-1">
+          <div class="flex justify-between text-xs text-sky-300"><span id="dashUploadLabel">Subiendo a YouTube</span><span id="dashUploadPct">0%</span></div>
+          <div class="w-full h-2 bg-slate-800 rounded overflow-hidden"><div id="dashUploadBar" class="h-full bg-sky-400 transition-all" style="width:0%"></div></div>
+        </div>
+        <div id="dashSelectedVideo" class="hidden p-3 bg-slate-950 border border-slate-800 rounded-lg text-xs text-slate-300"></div>
+        <div id="dashLiveLogsBox" class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-sky-300">Bitácora en vivo (Kaggle)</div>
+            <button type="button" onclick="copyDashLogs()" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Copiar logs</button>
+          </div>
+          <pre id="dashLiveLogs" class="text-xs text-slate-300 whitespace-pre-wrap font-mono leading-relaxed max-h-56 overflow-y-auto">Sin logs todavía. Al ejecutar una corrida verás cada paso aquí en tiempo real.</pre>
+        </div>
+        <div id="dashOutputs" class="grid md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-amber-300">Últimos videos en tu Canal YouTube (verificación directa)</h3>
+            <p id="dashChannelMeta" class="text-xs text-slate-400">Consultando canal...</p>
+          </div>
+        </div>
+        <div id="dashRecentVideos" class="grid md:grid-cols-2 gap-2"></div>
+      </div>
+
+      <div id="dashCounters" class="grid grid-cols-2 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <section id="tab-disc" class="tabSec hidden space-y-4">
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
+        <div><h2 class="font-bold text-lg text-amber-300">Hacer ahora ya</h2><p class="text-sm text-slate-400">Busca por frase, elige automáticamente la compilación elegible con más vistas recientes, procesa el horizontal y el Short, y los sube según la visibilidad elegida.</p></div>
+        <form onsubmit="runSearchNow(event)" class="grid md:grid-cols-2 xl:grid-cols-[1fr_120px_120px_230px_auto] gap-3 items-end">
+          <div><label for="searchNowQuery" class="block text-xs text-slate-400 mb-1">Tema / búsqueda</label><input id="searchNowQuery" class="w-full p-3 rounded bg-slate-800" placeholder="Ej.: videos de perros chistosos compilado" required maxlength="200" /></div>
+          <div><label for="searchNowLongSeconds" class="block text-xs text-slate-400 mb-1">Horizontal (s)</label><input id="searchNowLongSeconds" type="number" min="10" max="3600" value="60" class="w-full p-3 rounded bg-slate-800" required /></div>
+          <div><label for="searchNowShortSeconds" class="block text-xs text-slate-400 mb-1">Short (s)</label><input id="searchNowShortSeconds" type="number" min="5" max="59" value="30" class="w-full p-3 rounded bg-slate-800" required /></div>
+          <div><label for="searchNowPrivacy" class="block text-xs text-slate-400 mb-1">Visibilidad</label><select id="searchNowPrivacy" class="w-full p-3 rounded bg-slate-800 text-sm">
+            <option value="private">Privado (prueba en mi canal)</option>
+            <option value="preview">Solo preview (sin subir)</option>
+            <option value="public">Público (publicar ahora)</option>
+          </select></div>
+          <button id="searchNowButton" class="px-5 py-3 bg-amber-400 text-slate-950 rounded-lg font-bold">Buscar, procesar y ejecutar</button>
+        </form>
+        <div id="searchNowStatus" class="text-sm text-slate-300">Sin filtros restrictivos: busca en todo YouTube evitando solo videos ya publicados antes.</div>
+        <div id="searchNowCandidates" class="grid md:grid-cols-2 gap-3"></div>
+      </div>
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="font-bold text-lg text-amber-300">Programación automática diaria (Turnos por día)</h2><p class="text-sm text-slate-400">Elige cuántas veces al día quieres que busque y suba (1 horizontal + 1 Short por turno). Ej.: 3 veces = cada 8 horas.</p></div>
+          <label class="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm cursor-pointer">
+            <input id="scheduleEnabledToggle" type="checkbox" onchange="toggleScheduleEnabled()" />
+            <span id="scheduleEnabledLabel" class="font-bold text-slate-200">Calendario apagado</span>
+          </label>
+        </div>
+        <div class="grid lg:grid-cols-[160px_180px_140px_140px_auto] gap-3 items-end text-sm">
+          <div>
+            <label for="runsPerDay" class="block text-xs text-slate-400 mb-1">Veces al día</label>
+            <select id="runsPerDay" onchange="renderSlotEditors()" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700">
+              <option value="1">1 vez al día (cada 24 h)</option>
+              <option value="2">2 veces al día (cada 12 h)</option>
+              <option value="3">3 veces al día (cada 8 h)</option>
+              <option value="4">4 veces al día (cada 6 h)</option>
+              <option value="6">6 veces al día (cada 4 h)</option>
+            </select>
+          </div>
+          <div>
+            <label for="scheduleTime" class="block text-xs text-slate-400 mb-1">Hora primer turno (<span id="scheduleTimezone">local</span>)</label>
+            <input id="scheduleTime" type="time" onchange="renderSlotEditors()" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" />
+          </div>
+          <div>
+            <label for="scheduleLongSeconds" class="block text-xs text-slate-400 mb-1">Horizontal exacto (s)</label>
+            <input id="scheduleLongSeconds" type="number" min="10" max="3600" value="60" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" required />
+          </div>
+          <div>
+            <label for="scheduleShortSeconds" class="block text-xs text-slate-400 mb-1">Short exacto (s)</label>
+            <input id="scheduleShortSeconds" type="number" min="5" max="59" value="30" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" required />
+          </div>
+          <button type="button" onclick="saveDailySlots()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold">Guardar turnos diarios</button>
+        </div>
+        <p class="text-xs text-slate-400">Cada turno recorta el horizontal y el Short a estas duraciones exactas.</p>
+        <div id="dailySlotsList" class="space-y-3"></div>
+        <p id="slotsSaveStatus" class="text-xs text-emerald-300"></p>
+      </div>
+
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
+        <div><h3 class="font-bold text-base text-amber-300">Frases por fecha específica (opcional)</h3><p class="text-xs text-slate-400">Si un turno no tiene frase propia, usará la frase configurada para la fecha.</p></div>
+        <form onsubmit="saveCalendarEntry(event)" class="grid md:grid-cols-[180px_1fr_auto] gap-3">
+          <input id="calendarDate" type="date" class="p-3 rounded bg-slate-800" required />
+          <input id="calendarQuery" class="p-3 rounded bg-slate-800" placeholder="Ej.: funny animals compilation" required maxlength="200" />
+          <button class="px-4 py-3 bg-slate-700 hover:bg-slate-600 rounded-lg font-bold text-sm">Guardar fecha</button>
+        </form>
+        <div id="calendarList" class="space-y-2"></div>
+      </div>
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3"><h2 class="font-bold text-lg text-amber-300">Actividad reciente</h2><div id="runHistoryList" class="space-y-2"></div></div>
+      <p class="text-xs text-slate-500">El horizontal acepta videos desde 3 minutos. Los videos de 8 minutos o más permiten anuncios mid-roll si el canal está monetizado; los más cortos todavía pueden tener anuncios antes o después. Los ingresos requieren entrar al Programa de Socios y cumplir sus políticas. YouTube Studio permite terminar de vincular cada Short con su horizontal.</p>
+    </section>
+
+    <section id="tab-clips" class="tabSec hidden space-y-4">
+      <form onsubmit="addClip(event)" class="grid md:grid-cols-3 gap-3 bg-slate-900 p-4 rounded-xl border border-slate-800">
+        <input id="cTitle" class="p-2 rounded bg-slate-800" placeholder="Título del clip" required />
+        <input id="cUrl" class="p-2 rounded bg-slate-800" placeholder="URL video o ruta local" required />
+        <input id="cCat" class="p-2 rounded bg-slate-800" placeholder="Categoría (Mascotas/Fails)" value="Mascotas" />
+        <input id="cNar" class="p-2 rounded bg-slate-800 md:col-span-2" placeholder="Narración original propia (para el TTS)" />
+        <select id="cLic" class="p-2 rounded bg-slate-800">
+          <option value="pending">Pendiente de revisar</option>
+          <option value="owned_or_cc">Propio / CC / Autorizado</option>
+          <option value="granted">Licencia otorgada</option>
+        </select>
+        <button class="md:col-span-3 py-2 bg-amber-400 text-slate-950 font-bold rounded-lg">Agregar Clip a Biblioteca</button>
+      </form>
+      <div id="clipsList" class="space-y-2"></div>
+    </section>
+
+    <section id="tab-jobs" class="tabSec hidden space-y-4">
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="font-bold text-lg text-amber-300">Publicar seleccionados ahora</h2>
+            <p class="text-xs text-slate-400">Genera una versión horizontal y una vertical; las sube públicas al canal.</p></div>
+          <button id="runNowBtn" onclick="startRunNow()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-bold">▶ Publicar ahora</button>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-3 max-w-xl">
+          <label class="block text-xs text-slate-400">Horizontal exacto (s)<input id="clipRunLongSeconds" type="number" min="10" max="3600" value="60" class="mt-1 w-full p-2.5 rounded bg-slate-800 border border-slate-700" /></label>
+          <label class="block text-xs text-slate-400">Short exacto (s)<input id="clipRunShortSeconds" type="number" min="5" max="59" value="30" class="mt-1 w-full p-2.5 rounded bg-slate-800 border border-slate-700" /></label>
+        </div>
+        <div id="runNowState" class="text-sm text-slate-300" role="status" aria-live="polite">Selecciona clips aprobados en Biblioteca.</div>
+        <div id="runCandidates" class="grid md:grid-cols-2 gap-3"></div>
+        <div class="w-full h-3 bg-slate-800 rounded overflow-hidden"><div id="runProgressBar" class="h-full bg-amber-400 transition-all" style="width:0%"></div></div>
+        <div class="flex justify-between text-xs text-slate-400"><span id="runProgressText">Sin ejecución</span><span id="runPercent">0%</span></div>
+        <div id="runUploadProgress" class="hidden space-y-1" role="status" aria-live="polite">
+          <div class="flex justify-between text-xs text-sky-300"><span id="runUploadLabel">Subida a YouTube</span><span id="runUploadPercent">0%</span></div>
+          <div class="w-full h-2 bg-slate-800 rounded overflow-hidden"><div id="runUploadProgressBar" class="h-full bg-sky-400 transition-all" style="width:0%"></div></div>
+        </div>
+        <div id="runOutputs" class="grid md:grid-cols-2 gap-3"></div>
+      </div>
+      <div class="bg-slate-900 p-4 rounded-xl border border-sky-800 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 class="font-bold text-lg text-sky-300">Prueba autónoma privada en Kaggle</h2>
+            <p class="text-xs text-slate-400">Busca 2 tendencias, filtra fuentes CC de 2–10 s, procesa 2 pares con Seam Carving y sube los 4 archivos como privados desde Kaggle. Los MP4 no vuelven al PC; Shorts privados no tienen redirección clicable.</p></div>
+          <button id="privateCampaignBtn" onclick="startPrivateCampaign()" class="px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-600 font-bold">▶ Ejecutar 2 pares privados</button>
+        </div>
+      </div>
+      <form onsubmit="addJob(event)" class="grid md:grid-cols-3 gap-3 bg-slate-900 p-4 rounded-xl border border-slate-800">
+        <input id="jName" class="p-2 rounded bg-slate-800" placeholder="Nombre del lote" required />
+        <input id="jHead" class="p-2 rounded bg-slate-800" placeholder="Texto miniatura (ej: NO LO VAS A CREER)" required />
+        <button class="py-2 bg-amber-400 text-slate-950 font-bold rounded-lg">Crear Job en Cola</button>
+      </form>
+      <div id="jobsList" class="space-y-2"></div>
+    </section>
+
+    <section id="tab-pubs" class="tabSec hidden space-y-2"></section>
+
+    <section id="tab-lic" class="tabSec hidden space-y-4">
+      <form onsubmit="addLicense(event)" class="grid md:grid-cols-4 gap-3 bg-slate-900 p-4 rounded-xl border border-slate-800">
+        <input id="licCreator" class="p-2 rounded bg-slate-800" placeholder="Creador (@usuario)" required />
+        <input id="licContact" class="p-2 rounded bg-slate-800" placeholder="Email / DM" required />
+        <input id="licUrl" class="p-2 rounded bg-slate-800" placeholder="URL del clip" required />
+        <button class="py-2 bg-amber-400 text-slate-950 font-bold rounded-lg">Registrar Solicitud</button>
+      </form>
+      <div id="licList" class="space-y-2"></div>
+    </section>
+
+    <section id="tab-modules" class="tabSec hidden space-y-4">
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-4">
+        <div><h2 class="font-bold text-lg text-amber-300">Parámetros de Seam Carving</h2><p class="text-sm text-slate-400">Ajusta la deformación aplicada en las siguientes ejecuciones. Guarda y genera un preview con el último video para comprobar el resultado.</p></div>
+        <div class="grid md:grid-cols-3 gap-3 text-sm">
+          <div><label for="fxSeamAxis" class="block text-xs text-slate-400 mb-1">Eje de deformación</label><select id="fxSeamAxis" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700"><option value="both">Ambos ejes</option><option value="horiz">Horizontal</option><option value="vert">Vertical</option></select></div>
+          <div><label for="fxSeamPolarity" class="block text-xs text-slate-400 mb-1">Polaridad del audio</label><select id="fxSeamPolarity" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700"><option value="beats">Aumenta con los beats</option><option value="silence">Aumenta en silencios</option></select></div>
+          <div><label for="fxSeamResponse" class="block text-xs text-slate-400 mb-1">Respuesta</label><select id="fxSeamResponse" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700"><option value="liquid">Líquido ondulante</option><option value="strobe">Pulsos marcados</option></select></div>
+          <div class="md:col-span-3 rounded-lg border border-slate-700 bg-slate-950 p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2"><label for="fxSeamStrength" class="font-semibold text-slate-200">Potencia</label><output id="fxSeamStrengthValue" for="fxSeamStrength" class="font-bold tabular-nums text-amber-300" aria-live="polite">165%</output></div>
+            <input id="fxSeamStrength" type="range" min="0.5" max="4" step="0.05" value="1.65" oninput="updateSeamStrengthLabel()" class="w-full accent-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300" />
+            <p class="text-xs text-slate-400">50% a 400%. Sube la potencia y usa “Guardar y probar” para comparar el preview antes de programar.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" onclick="saveBuiltinEffects()" class="px-4 py-2 rounded bg-emerald-700 hover:bg-emerald-600 font-bold">Guardar parámetros</button>
+          <button type="button" onclick="saveAndTestSeamCarving()" class="px-4 py-2 rounded bg-sky-700 hover:bg-sky-600 font-bold">Guardar y probar con el último video</button>
+          <p id="fxBuiltinMsg" class="text-sm text-slate-300" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-3">
+        <div><h2 class="font-bold text-lg text-amber-300">Todos los Módulos (.py / .sh)</h2><p class="text-sm text-slate-400">Todos los efectos (Seam Carving, Shuffle, Boomerang y los nuevos que agregues en <code class="text-amber-300">modules/</code> o subas en ZIP) viven aquí. Actívalos, ordénalos con ▲/▼ o asígnalos por turno en Descubrimiento.</p></div>
+        <form onsubmit="uploadModule(event)" class="flex flex-wrap gap-3 items-center">
+          <input id="moduleZip" type="file" accept=".zip,application/zip" required class="p-2 rounded bg-slate-800 text-sm" />
+          <button class="px-4 py-2 rounded bg-amber-400 text-slate-950 font-bold">Subir módulo ZIP</button>
+          <button type="button" onclick="saveModules()" class="px-4 py-2 rounded bg-emerald-700 font-bold">Guardar orden y activos</button>
+          <span id="moduleMessage" class="text-sm text-slate-300"></span>
+        </form>
+        <p class="text-xs text-amber-200">Los scripts (<code class="text-amber-100">run.sh</code> / <code class="text-amber-100">run.py</code> / <code class="text-amber-100">install.sh</code>) se ejecutan aislados en Kaggle sin acceso a tus tokens o contraseñas.</p>
+      </div>
+      <div id="modulesList" class="space-y-3"></div>
+      <details class="bg-slate-900 p-4 rounded-xl border border-slate-800 text-sm space-y-2">
+        <summary class="cursor-pointer font-bold text-sky-300">¿Python (.py) o Bash (.sh)? Guía rápida para agregar tus futuras transformaciones</summary>
+        <div class="pt-2 space-y-2 text-xs text-slate-300 leading-relaxed">
+          <p><b>¿Por qué usar Python o Bash?</b> Usa <code class="text-amber-300">runtime: "bash"</code> + <code class="text-amber-300">run.sh</code> para comandos <code class="text-amber-300">ffmpeg</code> puros (colores, velocidad, cortes, audio). Usa <code class="text-amber-300">runtime: "python"</code> + <code class="text-amber-300">run.py</code> (con <code class="text-amber-300">requirements.txt</code> opcional) para OpenCV, PyTorch o SAM. Ambos reciben 3 argumentos: <code class="text-amber-300">entrada.mp4 salida.mp4 horizontal|vertical</code>.</p>
+          <button type="button" onclick="copyConversionPrompt()" class="px-3 py-1.5 rounded bg-sky-700 hover:bg-sky-600 text-white font-semibold">Copiar prompt para convertir un .bat / .ps1 / .py a módulo ZIP</button>
+          <span id="copyPromptStatus" class="text-emerald-300 ml-2"></span>
+        </div>
+      </details>
+    </section>
+
+    <section id="tab-cfg" class="tabSec hidden space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
+        <div>
+          <h2 class="font-bold text-lg text-amber-300">Duración de videos y límites</h2>
+          <p class="text-xs text-slate-400">Define en segundos cuánto durará cada versión generada (Horizontal mínimo 10 s; Vertical/Short de 5 a 59 s).</p>
+        </div>
+        <div class="grid md:grid-cols-5 gap-3 text-sm">
+          <div>
+            <label for="cfgLongMin" class="block text-xs text-slate-400 mb-1">Horizontal mín. (seg)</label>
+            <input id="cfgLongMin" type="number" min="10" max="3600" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" />
+          </div>
+          <div>
+            <label for="cfgLongMax" class="block text-xs text-slate-400 mb-1">Horizontal máx. (seg)</label>
+            <input id="cfgLongMax" type="number" min="10" max="3600" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" />
+          </div>
+          <div>
+            <label for="cfgShortMin" class="block text-xs text-slate-400 mb-1">Vertical/Short mín. (seg)</label>
+            <input id="cfgShortMin" type="number" min="5" max="59" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" />
+          </div>
+          <div>
+            <label for="cfgShortMax" class="block text-xs text-slate-400 mb-1">Vertical/Short máx. (seg)</label>
+            <input id="cfgShortMax" type="number" min="5" max="59" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" />
+          </div>
+          <div>
+            <label for="cfgMaxUploads" class="block text-xs text-slate-400 mb-1">Máx. subidas / 24h</label>
+            <input id="cfgMaxUploads" type="number" min="2" max="20" class="w-full p-2.5 rounded bg-slate-800 border border-slate-700" />
+          </div>
+        </div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+        <label for="processingMode" class="block font-bold">Modo de procesamiento en Kaggle</label>
+        <select id="processingMode" class="p-3 rounded bg-slate-800 w-full">
+          <option value="fast">R&aacute;pido: todos los n&uacute;cleos disponibles (predeterminado)</option>
+          <option value="stable">Estable: un n&uacute;cleo y suavizado temporal</option>
+        </select>
+        <p class="text-sm text-slate-400">R&aacute;pido prioriza velocidad y puede mostrar m&aacute;s cambios entre fotogramas. Estable procesa en CPU con un hilo y suaviza el movimiento.</p>
+        <p id="processingModeStatus" class="text-sm text-emerald-300"></p>
+      </div>
+      <textarea id="cfgJson" rows="18" class="w-full p-4 font-mono text-xs bg-slate-900 border border-slate-800 rounded-xl"></textarea>
+      <button onclick="saveCfg()" class="px-5 py-2.5 bg-amber-400 text-slate-950 font-bold rounded-lg">Guardar Configuración</button>
+    </section>
+
+    <section id="tab-comfy" class="tabSec hidden space-y-3">
+      <div class="rounded-xl border border-amber-500/50 bg-amber-950/40 px-4 py-2.5 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <span><b>⚠️ Requiere pestaña abierta en Kaggle:</b> para usar ComfyUI interactivo (túnel en vivo), abre y mantén abierta la pestaña de <b>VideoTube</b> en Chrome.</span>
+        <a href="https://www.kaggle.com/code/" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded bg-amber-400 text-slate-950 font-bold hover:bg-amber-300 shrink-0">Abrir VideoTube ↗</a>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-lg text-indigo-300">ComfyUI en Kaggle (Render Manual y Workflow 3D)</h2>
+            <p class="text-xs text-slate-400">Pega la URL HTTPS del túnel Cloudflare que devuelve <code>comfy_factory.start(tunnel=True)</code> en VideoTube.</p>
+          </div>
+          <span id="comfyStatusPill" class="text-xs px-3 py-1.5 rounded-full font-bold bg-slate-800 text-slate-300">Sin verificar</span>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center">
+          <input id="comfyUrlInput" class="flex-1 min-w-[280px] p-2.5 rounded-lg bg-slate-800 border border-slate-700 text-sm" placeholder="https://tu-tunel.trycloudflare.com" />
+          <button onclick="saveComfyUrl()" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Guardar URL</button>
+          <button onclick="discoverComfyTunnel()" class="px-3 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-bold">🔍 Auto-detectar</button>
+          <button onclick="checkComfyStatus()" class="px-3 py-2.5 rounded-lg bg-sky-700 hover:bg-sky-600 text-xs font-bold">↻ Verificar</button>
+          <a id="comfyOpenLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-bold">Abrir ↗</a>
+        </div>
+      </div>
+      <div class="relative bg-slate-900 border border-slate-800 rounded-xl overflow-hidden" style="height: 76vh;">
+        <div id="comfyOfflineBox" class="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center bg-slate-950/95">
+          <div class="text-xl font-bold text-indigo-300">ComfyUI en Kaggle está apagado</div>
+          <p class="text-sm text-slate-400 max-w-lg">En <b>VideoTube</b> (con GPU T4 x2 activa), corre este bloque para encender ComfyUI y enviar la URL automáticamente a este panel:</p>
+          <pre id="comfyLaunchCmd" class="text-left text-xs bg-slate-900 border border-slate-700 rounded-lg p-3 max-w-xl w-full overflow-x-auto text-emerald-300">import json, sys, tarfile, urllib.request
+from pathlib import Path
+root = Path('/tmp/comfy')
+if not (root / 'scripts' / 'comfy_factory.py').is_file():
+    tars = sorted(Path('/kaggle/input').rglob('comfyui-factory.tar.gz'))
+    if not tars:
+        raise FileNotFoundError('Falta comfyui-factory.tar.gz en /kaggle/input')
+    root.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(tars[0], 'r:gz') as tf: tf.extractall(root)
+sh = root / 'scripts' / 'start_comfyui_tunnel.sh'
+stxt = sh.read_text(encoding='utf-8')
+if '--enable-cors-header' not in stxt:
+    sh.write_text(stxt.replace('"--preview-method" "none"', '"--preview-method" "none" "--enable-cors-header" "*"'), encoding='utf-8')
+sys.path.insert(0, str(root / 'scripts'))
+import comfy_factory
+if not comfy_factory.is_ready():
+    comfy_factory.install(download_models=False)
+info = comfy_factory.start(tunnel=True)
+print('PUBLIC_URL:', info['public_url'])
+urllib.request.urlopen(urllib.request.Request('https://ntfy.sh/vsf-sched-0f9ead5e501e65e1-comfy', data=json.dumps({'url': info['public_url']}).encode(), method='POST'))</pre>
+          <div class="flex flex-wrap gap-2 justify-center">
+            <button onclick="copyComfyCmd()" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-bold">Copiar comando</button>
+            <button onclick="discoverComfyTunnel()" class="px-4 py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-xs font-bold">🔍 Auto-detectar túnel</button>
+            <a href="https://www.kaggle.com/code/" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">Abrir VideoTube en Kaggle ↗</a>
+          </div>
+        </div>
+        <iframe id="comfyIframe" src="about:blank" class="hidden w-full h-full border-0" allow="clipboard-read; clipboard-write"></iframe>
+      </div>
+    </section>
+  </div>
+
+<script>
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function safeHref(value) {
+  try {
+    const raw = String(value ?? '').trim();
+    if (!raw) return '';
+    const url = new URL(raw);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+  } catch { return ''; }
+}
+function safeLinkMarkup(value, label, className='text-sky-400 underline') {
+  const href = safeHref(value);
+  return href
+    ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="${esc(className)}">${esc(label)}</a>`
+    : `<span class="${esc(className)} opacity-60" title="Enlace no disponible">${esc(label)}</span>`;
+}
+function youtubeId(value) {
+  try {
+    const href = safeHref(value);
+    if (!href) return '';
+    const u = new URL(href);
+    if (u.hostname === 'youtu.be') return u.pathname.split('/').filter(Boolean)[0] || '';
+    if (!['youtube.com', 'www.youtube.com'].includes(u.hostname)) return '';
+    return u.searchParams.get('v') || u.pathname.match(/^\/(?:embed|shorts|live)\/([^/?]+)/)?.[1] || '';
+  } catch { return ''; }
+}
+function previewMarkup(value, title='Preview') {
+  const url = safeHref(value);
+  if (!url) return '<span class="text-slate-500">Preview no disponible</span>';
+  const id = youtubeId(url);
+  if (id && /^[\w-]{6,20}$/.test(id)) return `<iframe class="w-full aspect-video rounded-lg bg-black" src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(title)}" loading="lazy" allowfullscreen></iframe>`;
+  const parsedUrl = new URL(url);
+  if (/\.(mp4|webm|mov)$/i.test(parsedUrl.pathname)) return `<video class="w-full aspect-video rounded-lg bg-black" controls preload="metadata" src="${esc(parsedUrl.href)}"></video>`;
+  return safeLinkMarkup(url, 'Abrir video de origen');
+}
+async function api(url, opts = {}) {
+  const r = await fetch(url, { headers: {'Content-Type': 'application/json'}, ...opts });
+  if (r.status === 401) { showLogin(); throw new Error('401'); }
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+function showLogin() {
+  document.getElementById('loginBox').classList.remove('hidden');
+  document.getElementById('appBox').classList.add('hidden');
+}
+async function doLogin() {
+  try {
+    await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: lUser.value, password: lPass.value }) });
+    boot();
+  } catch (e) { lErr.textContent = 'Usuario o contraseña incorrectos'; }
+}
+async function doLogout() { await api('/api/auth/logout', { method: 'POST' }); showLogin(); }
+function toggleKaggleTokenBox(show) {
+  const box = document.getElementById('kaggleTokenBanner');
+  if (!box) return;
+  if (show) {
+    box.classList.remove('hidden');
+    document.getElementById('kaggleTokenInput')?.focus();
+  } else {
+    box.classList.add('hidden');
+  }
+}
+async function saveKaggleToken() {
+  const inp = document.getElementById('kaggleTokenInput');
+  const msg = document.getElementById('kaggleTokenMsg');
+  const token = (inp?.value || '').trim();
+  if (!token) { if (msg) msg.textContent = 'Pega el token KGAT_... primero.'; return; }
+  if (msg) msg.textContent = 'Verificando con Kaggle...';
+  try {
+    const res = await api('/api/kaggle/token', { method: 'POST', body: JSON.stringify({ token }) });
+    if (msg) { msg.className = 'text-xs text-emerald-300 font-semibold'; msg.textContent = res.message || 'Guardado ✓'; }
+    if (inp) inp.value = '';
+    setTimeout(() => { toggleKaggleTokenBox(false); loadLiveStatus(true); }, 1200);
+  } catch (e) {
+    if (msg) { msg.className = 'text-xs text-red-300 font-semibold'; msg.textContent = 'Error: ' + e.message; }
+  }
+}
+async function kaggleAction(ep) {
+  try { const res = await api(ep, { method: 'POST' }); alert(res.message || res.stdout || 'OK'); }
+  catch (e) {
+    if (/auth|token|401|403|permission/i.test(e.message || '')) {
+      const t = document.getElementById('kaggleTokenTitle');
+      if (t) t.textContent = '⚠ Tu token de Kaggle venció o fue revocado — renuévalo aquí';
+      toggleKaggleTokenBox(true);
+    }
+    alert('Error: ' + e.message);
+  }
+}
+function showTab(name) {
+  document.querySelectorAll('.tabSec').forEach(el => el.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('.tabBtn').forEach(btn => {
+    const active = btn.dataset.tab === name;
+    btn.classList.toggle('ring-2', active);
+    btn.classList.toggle('ring-amber-400', active);
+    btn.classList.toggle('text-amber-300', active);
+  });
+  loadTab(name);
+}
+async function loadLiveStatus(refresh = false) {
+  const data = await api('/api/status/live' + (refresh ? '?refresh=1' : ''));
+  const k = data.kaggle || {};
+  const yt = data.youtube || {};
+  const dt = data.daily_task || {};
+  const ps = data.pipeline_summary || {};
+  const d = data.counts || {};
+  const pr = data.panel_run || {};
+
+  const kBadge = k.worker_status === 'RUNNING' ? 'bg-amber-400 text-slate-950' : k.worker_status === 'QUEUED' ? 'bg-sky-600 text-white' : k.worker_status === 'COMPLETE' ? 'bg-emerald-700 text-white' : ['ERROR', 'FAILED', 'CANCELLED'].includes(k.worker_status) ? 'bg-red-700 text-white' : 'bg-slate-700 text-slate-200';
+  const dtMap = {
+    completed: ['bg-emerald-700 text-white', 'Hecha hoy ✓'],
+    running: ['bg-amber-400 text-slate-950', 'En curso ⏳'],
+    error: ['bg-red-700 text-white', 'Con error ✕'],
+    paused: ['bg-slate-700 text-slate-300', 'Pausado (OFF)'],
+    pending: ['bg-sky-700 text-white', 'Pendiente hoy'],
+    no_query: ['bg-slate-700 text-slate-200', 'Sin frase'],
+  };
+  const [dtClass, dtLabel] = dtMap[dt.status] || ['bg-slate-700 text-slate-200', dt.status || '—'];
+  const ytCount = Number(yt.uploads_24h || 0);
+  const ytMax = Number(yt.max_uploads_per_24h || 2);
+  const ytColor = ytCount >= ytMax ? 'text-emerald-400' : ytCount > 0 ? 'text-amber-300' : 'text-slate-300';
+  const modsTxt = (ps.enabled_modules || []).length ? ps.enabled_modules.map(m => `${m.name} (${m.runtime})`).join(' → ') : 'Ninguno';
+  if (k.auth_expired) {
+    const t = document.getElementById('kaggleTokenTitle');
+    if (t) t.textContent = '⚠ Tu token de Kaggle venció o fue revocado — genera uno nuevo y pégalo aquí';
+    toggleKaggleTokenBox(true);
+  }
+  const hGpu = document.getElementById('headerGpuPill');
+  if (hGpu) {
+    if (data.gpu_active) {
+      hGpu.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-bold';
+      hGpu.textContent = `GPU Kaggle ACTIVA (${k.gpu || 'CUDA'})`;
+    } else {
+      hGpu.className = 'px-2.5 py-1.5 rounded-lg bg-amber-900/80 border border-amber-500/50 text-amber-200 text-xs font-bold';
+      hGpu.textContent = k.worker_status === 'RUNNING' ? 'GPU Kaggle: NO detectada (CPU)' : 'GPU Kaggle: inactiva / en espera';
+    }
+  }
+
+  const cardsEl = document.getElementById('dashLiveCards');
+  if (cardsEl) {
+    cardsEl.innerHTML = `
+      <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-1.5">
+        <div class="flex items-center justify-between"><span class="text-xs text-slate-400">Kaggle Worker</span><span class="text-xs px-2 py-0.5 rounded font-bold ${kBadge}">${esc(k.worker_status || 'UNKNOWN')}</span></div>
+        <div class="text-sm font-semibold text-slate-200 truncate" title="${esc(k.live_message || '')}">${esc(k.live_message || (k.configured ? 'Listo para recibir trabajos' : 'Sin configurar en .env'))}</div>
+        <div class="text-xs text-slate-500">${esc(k.gpu || k.kernel_slug || 'Kernel')} · ${Math.round(Number(k.live_percent || 0))}%</div>
+        ${k.error ? `<div class="text-xs text-red-400">${esc(k.error)}</div>` : ''}
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-1.5">
+        <div class="flex items-center justify-between"><span class="text-xs text-slate-400">Tarea Diaria (${esc(dt.today || '')})</span><span class="text-xs px-2 py-0.5 rounded font-bold ${dtClass}">${esc(dtLabel)}</span></div>
+        <div class="text-sm font-semibold text-slate-200 truncate">${dt.effective_query ? esc(dt.effective_query) : '<span class="text-slate-500">Define una frase en Descubrimiento</span>'}</div>
+        <div class="text-xs text-slate-400">Duración programada: ${Number(dt.long_seconds || 60)} s horizontal + ${Number(dt.short_seconds || 30)} s Short</div>
+        <div class="flex items-center justify-between text-xs text-slate-500"><span>${esc(dt.schedule_time || '10:00')} (${esc(dt.timezone || '')})</span><button onclick="quickToggleSchedule(${dt.schedule_enabled ? 'false' : 'true'})" class="text-sky-400 underline">${dt.schedule_enabled ? 'Apagar automático' : 'Encender automático'}</button></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-1.5">
+        <div class="flex items-center justify-between"><span class="text-xs text-slate-400">Subidas hoy (24h YouTube)</span><span class="text-xs text-slate-400">Máx ${ytMax}/día</span></div>
+        <div class="text-2xl font-extrabold ${ytColor}">${ytCount} / ${ytMax}</div>
+        <div class="text-xs text-slate-400">${yt.configured ? (yt.error ? `<span class="text-red-400">${esc(yt.error)}</span>` : `${esc(yt.channel_title || 'Canal')} · quedan ${Number(yt.remaining_today || 0)}`) : 'Falta token.json local'}</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-1.5">
+        <div class="flex items-center justify-between"><span class="text-xs text-slate-400">Pipeline de Efectos</span><button onclick="showTab('modules')" class="text-xs text-sky-400 underline">Editar</button></div>
+        <div class="text-xs text-slate-200">Seam Carving: <b>${ps.seam_carving_enabled ? 'Activo' : 'Apagado'}</b> · Potencia: <b>${Math.round(Number(ps.seam_carving_strength || 1.65) * 100)}%</b> · Shuffle: <b>${ps.shuffle_enabled ? 'Sí' : 'No'}</b> · Boomerang: <b>${ps.boomerang_enabled ? 'Sí' : 'No'}</b></div>
+        <div class="text-xs text-slate-400 truncate" title="${esc(modsTxt)}">Módulos: ${esc(modsTxt)}</div>
+      </div>`;
+  }
+
+  const metaEl = document.getElementById('dashChannelMeta');
+  if (metaEl) {
+    metaEl.innerHTML = yt.channel_title
+      ? `Canal: <b>${esc(yt.channel_title)}</b> · ${safeLinkMarkup(yt.channel_url, 'Abrir canal en YouTube', 'text-sky-400 underline')}`
+      : (yt.error ? `<span class="text-red-400">${esc(yt.error)}</span>` : 'Conecta token.json para ver videos en vivo.');
+  }
+  const recentEl = document.getElementById('dashRecentVideos');
+  if (recentEl) {
+    const vids = yt.recent_videos || [];
+    recentEl.innerHTML = vids.length ? vids.map(v => {
+      const pBadge = v.privacy_status === 'public' ? 'bg-emerald-700 text-white' : v.privacy_status === 'private' ? 'bg-sky-700 text-white' : 'bg-slate-700 text-slate-200';
+      return `<div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <div class="text-sm font-semibold truncate">${esc(v.title)}</div>
+          <div class="text-xs text-slate-400">${v.published_at ? new Date(v.published_at).toLocaleString('es-CL') : ''} · ${safeLinkMarkup(v.url, 'Ver en YouTube')} · ${safeLinkMarkup(v.studio_url, 'Studio', 'text-emerald-400 underline')}</div>
+        </div>
+        <span class="text-xs px-2 py-0.5 rounded shrink-0 ${pBadge}">${esc(v.privacy_status || '—')}</span>
+      </div>`;
+    }).join('') : '<p class="text-xs text-slate-500">Sin videos recientes o canal no verificado aún.</p>';
+  }
+
+  const countersEl = document.getElementById('dashCounters');
+  if (countersEl) {
+    countersEl.innerHTML = [
+      ['Clips Aprobados Listos', d.clips_ready],
+      ['Clips Ya Usados', d.clips_used],
+      ['Publicaciones Registradas', d.publications],
+      ['Jobs en Cola', d.jobs_queued],
+      ['Licencias Pendientes', d.licenses_pending],
+      ['Tendencias Cacheadas', d.trends_cached],
+    ].map(([label, val]) => `<div class="bg-slate-900 border border-slate-800 p-4 rounded-xl"><div class="text-xs text-slate-400">${label}</div><div class="text-2xl font-extrabold text-amber-400 mt-1">${val}</div></div>`).join('');
+  }
+  if (pr && pr.run_id) renderRunState(pr);
+  renderLiveTelemetry(k, pr);
+  await loadDashModulePicker();
+  if (['RUNNING', 'QUEUED'].includes(k.worker_status) && (!pr || pr.status !== 'running')) {
+    setTimeout(() => {
+      const dash = document.getElementById('tab-dash');
+      if (dash && !dash.classList.contains('hidden')) loadLiveStatus(true);
+    }, 5000);
+  }
+}
+function renderLiveTelemetry(k, pr) {
+  const isRemoteActive = k && ['RUNNING', 'QUEUED'].includes(k.worker_status);
+  const isPanelActive = pr && pr.status === 'running';
+  const isActive = Boolean(isRemoteActive || isPanelActive);
+  const pctNum = isPanelActive
+    ? Math.round(Number(pr.percent || 0))
+    : (isRemoteActive ? Math.round(Number(k.live_percent || 0)) : Math.round(Number((pr && pr.percent) || (k && k.live_percent) || 0)));
+  const activeMsg = (isPanelActive ? pr.message : (k && k.live_message)) || 'Sin procesos activos';
+  const gpuTxt = (pr && pr.gpu) || (k && k.gpu) || '';
+
+  const gPill = document.getElementById('dashGlobalPill');
+  const gState = document.getElementById('dashGlobalState');
+  if (gPill && gState) {
+    if (isActive) {
+      const queued = (pr && pr.phase === 'kaggle_queued') || (k && k.worker_status === 'QUEUED');
+      gPill.textContent = queued ? `🟡 EN COLA (${pctNum}%)` : `🟢 EJECUTÁNDOSE (${pctNum}%)`;
+      gPill.className = queued
+        ? 'text-xs px-3 py-1.5 rounded-full font-bold bg-sky-600 text-white'
+        : 'text-xs px-3 py-1.5 rounded-full font-bold bg-emerald-600 text-white animate-pulse';
+      gState.textContent = `${activeMsg}${gpuTxt ? ' · ' + gpuTxt : ''}`;
+    } else {
+      gPill.textContent = '⚪ INACTIVO (0 procesos)';
+      gPill.className = 'text-xs px-3 py-1.5 rounded-full font-bold bg-slate-800 text-slate-300';
+      gState.textContent = pr && pr.status === 'complete'
+        ? `Última corrida completada (${pr.percent || 100}%). Listo para lanzar otra.`
+        : (pr && pr.status === 'error' ? `Última corrida terminó con error: ${pr.message || ''}` : 'Sin ejecuciones activas en Kaggle.');
+    }
+  }
+
+  const advBox = document.getElementById('dashAdvisorBanner');
+  const advTitle = document.getElementById('dashAdvisorTitle');
+  const advSteps = document.getElementById('dashAdvisorSteps');
+  const advLink = document.getElementById('dashAdvisorKaggleLink');
+  if (advBox && advTitle && advSteps) {
+    const level = (k && k.advice_level) || 'idle';
+    const steps = (k && Array.isArray(k.advice_steps)) ? k.advice_steps : [];
+    if (k && k.kernel_url && advLink) advLink.href = k.kernel_url;
+    if (level !== 'idle' && k && k.advice_title) {
+      advBox.classList.remove('hidden');
+      advBox.className = level === 'danger'
+        ? 'rounded-xl border border-red-500/70 bg-red-950/60 text-red-100 p-4 space-y-2'
+        : level === 'warn'
+        ? 'rounded-xl border border-amber-500/70 bg-amber-950/60 text-amber-100 p-4 space-y-2'
+        : 'rounded-xl border border-emerald-500/60 bg-emerald-950/50 text-emerald-100 p-4 space-y-2';
+      advTitle.textContent = k.advice_title;
+      advSteps.innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
+    } else if (isPanelActive && pr && pr.phase === 'kaggle_queued') {
+      advBox.classList.remove('hidden');
+      advBox.className = 'rounded-xl border border-amber-500/70 bg-amber-950/60 text-amber-100 p-4 space-y-2';
+      advTitle.textContent = '⏳ Trabajo enviado a Kaggle — esperando asignación de worker';
+      advSteps.innerHTML = '<li>Los módulos CPU arrancan en 10–30 s.</li><li>Si demora más de 3 min, abre VideoTube → Active Events y cancela cualquier versión vieja en Queued.</li>';
+    } else {
+      advBox.classList.add('hidden');
+    }
+  }
+
+  const runningRemote = isRemoteActive && !isPanelActive;
+  if (runningRemote) {
+    const bar = document.getElementById('dashProgressBar');
+    if (bar) bar.style.width = `${Math.max(0, Math.min(100, Number(k.live_percent || 0)))}%`;
+    const msg = document.getElementById('dashProgressMsg');
+    if (msg) msg.textContent = `[Tarea Kaggle ${k.worker_status}] ${k.live_message || ''}`;
+    const pct = document.getElementById('dashProgressPct');
+    if (pct) pct.textContent = `${Math.round(Number(k.live_percent || 0))}%`;
+    const badge = document.getElementById('dashRunBadge');
+    if (badge) badge.textContent = `Kaggle ${k.worker_status} · ${pctNum}%`;
+  } else if (isPanelActive) {
+    const kCard = document.querySelector('#dashLiveCards > div:first-child');
+    if (kCard) {
+      const statusBadge = kCard.querySelector('span:last-child');
+      const msgEl = kCard.querySelector('div:nth-child(2)');
+      if (statusBadge) {
+        statusBadge.textContent = pr.phase === 'kaggle_queued' ? 'QUEUED' : 'RUNNING';
+        statusBadge.className = `text-xs px-2 py-0.5 rounded font-bold ${pr.phase === 'kaggle_queued' ? 'bg-sky-600 text-white' : 'bg-amber-400 text-slate-950'}`;
+      }
+      if (msgEl) msgEl.textContent = `${pctNum}% · ${pr.message || ''}`;
+    }
+  }
+  const selBox = document.getElementById('dashSelectedVideo');
+  const selCand = pr && pr.selected_candidate;
+  const selText = (k && k.selected_video) || (pr && pr.selected_video);
+  if (selBox) {
+    if (selCand && selCand.title) {
+      selBox.classList.remove('hidden');
+      selBox.innerHTML = `<b class="text-amber-300">Video seleccionado:</b> ${esc(selCand.title)} · <span class="text-slate-400">${esc(selCand.channel_name || '')} · ${Number(selCand.duration_seconds || 0)}s · ${Number(selCand.views_per_day || 0).toLocaleString()} vistas/día</span> · ${safeLinkMarkup(selCand.url, 'Ver fuente', 'text-sky-400 underline')}`;
+    } else if (selText) {
+      selBox.classList.remove('hidden');
+      selBox.innerHTML = `<b class="text-amber-300">Video seleccionado:</b> ${esc(selText.replace(/^Video elegido:\s*/i, ''))}`;
+    } else {
+      selBox.classList.add('hidden');
+    }
+  }
+  const logsBox = document.getElementById('dashLiveLogsBox');
+  const logsPre = document.getElementById('dashLiveLogs');
+  const logs = (pr && Array.isArray(pr.live_logs) && pr.live_logs.length ? pr.live_logs : (k && k.live_logs)) || [];
+  if (logsBox && logsPre) {
+    if (logs.length) {
+      logsPre.textContent = logs.join('\n');
+      logsPre.scrollTop = logsPre.scrollHeight;
+    } else if (pr && pr.message) {
+      logsPre.textContent = `[${pr.phase || pr.status || 'estado'}] ${pr.message}`;
+    } else {
+      logsPre.textContent = 'Sin logs todavía. Al ejecutar una corrida verás cada paso aquí en tiempo real.';
+    }
+  }
+  renderDashStepRail(pr, k);
+}
+function copyDashLogs() {
+  const pre = document.getElementById('dashLiveLogs');
+  if (!pre) return;
+  navigator.clipboard?.writeText(pre.textContent || '');
+}
+function renderDashStepRail(pr, k) {
+  const rail = document.getElementById('dashStepRail');
+  const meta = document.getElementById('dashLiveMeta');
+  if (!rail) return;
+  const steps = [
+    { id: 'push', label: '1. Envío', match: ['kaggle_push', 'kaggle_launch'] },
+    { id: 'queue', label: '2. Worker', match: ['kaggle_queued', 'starting', 'search', 'selected', 'youtube'] },
+    { id: 'dl', label: '3. Descarga', match: ['download'] },
+    { id: 'render', label: '4. Render', match: ['render_horizontal', 'render_vertical', 'render'] },
+    { id: 'mod', label: '5. ComfyUI/Mód.', match: ['module'] },
+    { id: 'up', label: '6. Subida YT', match: ['upload', 'uploading', 'publish', 'kaggle_sync'] },
+    { id: 'done', label: '7. Listo', match: ['complete'] },
+  ];
+  const st = (pr && pr.status) || 'idle';
+  const phase = String((pr && pr.phase) || (k && k.live_phase) || '').toLowerCase();
+  const isErr = st === 'error' || phase === 'error';
+  let activeIdx = -1;
+  if (st === 'complete' || phase === 'complete') activeIdx = 6;
+  else {
+    for (let i = 0; i < steps.length; i++) {
+      if (steps[i].match.some(m => phase.includes(m))) { activeIdx = i; break; }
+    }
+    if (activeIdx === -1 && (st === 'running' || (k && k.worker_status === 'RUNNING'))) activeIdx = 1;
+  }
+  rail.innerHTML = steps.map((s, i) => {
+    let cls = 'border-slate-800 bg-slate-950 text-slate-500';
+    let icon = '○';
+    if (isErr && i === Math.max(0, activeIdx)) {
+      cls = 'border-red-500/80 bg-red-950/70 text-red-200 font-bold';
+      icon = '✕';
+    } else if (i < activeIdx || (st === 'complete' && i <= 6)) {
+      cls = 'border-emerald-500/60 bg-emerald-950/50 text-emerald-200 font-semibold';
+      icon = '✓';
+    } else if (i === activeIdx && st === 'running') {
+      cls = 'border-amber-400 bg-amber-950/60 text-amber-200 font-bold animate-pulse';
+      icon = '◉';
+    }
+    return `<div class="rounded-lg border px-2.5 py-2 flex items-center gap-1.5 ${cls}"><span>${icon}</span><span class="truncate">${s.label}</span></div>`;
+  }).join('');
+  if (meta) {
+    const parts = [];
+    if (pr && pr.run_id) parts.push(`Run ${String(pr.run_id).slice(0, 8)}`);
+    if (pr && pr.gpu) parts.push(pr.gpu);
+    else if (k && k.gpu) parts.push(k.gpu);
+    if (k && typeof k.elapsed_min === 'number' && k.elapsed_min > 0 && (st === 'running' || k.worker_status === 'RUNNING' || k.worker_status === 'QUEUED')) {
+      parts.push(`${k.elapsed_min} min`);
+    }
+    if (pr && pr.modules && pr.modules.length) parts.push(`Mód: ${pr.modules.join(' → ')}`);
+    if (pr && pr.start_seconds != null && pr.end_seconds != null) parts.push(`${pr.start_seconds}–${pr.end_seconds}s`);
+    meta.textContent = parts.length ? parts.join(' · ') : 'En espera de una corrida...';
+  }
+}
+let cachedAllModules = [];
+let dashModuleOrder = [];
+let dashModuleEnabled = new Set();
+let dashSelectedVideo = null;
+
+function renderDashModulePicker() {
+  const picker = document.getElementById('dashModulePicker');
+  if (!picker) return;
+  const byId = Object.fromEntries(cachedAllModules.map(m => [m.id, m]));
+  picker.innerHTML = dashModuleOrder.filter(id => byId[id]).map(id => {
+    const m = byId[id];
+    const checked = dashModuleEnabled.has(id) ? 'checked' : '';
+    return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-950 border ${checked ? 'border-amber-500/70' : 'border-slate-700'}">
+      <input type="checkbox" class="dashModChk" value="${esc(id)}" ${checked} onchange="toggleDashMod('${esc(id)}', this.checked, this)" />
+      <span>${esc(m.name)}</span>
+      <button type="button" onclick="moveDashMod('${esc(id)}', -1)" class="px-1 text-slate-400 hover:text-white" title="Subir orden">↑</button>
+      <button type="button" onclick="moveDashMod('${esc(id)}', 1)" class="px-1 text-slate-400 hover:text-white" title="Bajar orden">↓</button>
+    </span>`;
+  }).join('');
+}
+function toggleDashMod(id, on, el) {
+  if (on) dashModuleEnabled.add(id); else dashModuleEnabled.delete(id);
+  const wrap = el ? el.closest('span') : null;
+  if (wrap) {
+    wrap.classList.toggle('border-amber-500/70', on);
+    wrap.classList.toggle('border-slate-700', !on);
+  }
+}
+function moveDashMod(id, delta) {
+  const i = dashModuleOrder.indexOf(id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= dashModuleOrder.length) return;
+  [dashModuleOrder[i], dashModuleOrder[j]] = [dashModuleOrder[j], dashModuleOrder[i]];
+  renderDashModulePicker();
+}
+async function loadDashModulePicker() {
+  const picker = document.getElementById('dashModulePicker');
+  if (!picker) return;
+  try {
+    const mods = await api('/api/modules');
+    cachedAllModules = mods;
+    if (!dashModuleOrder.length) {
+      dashModuleOrder = mods.map(m => m.id);
+      dashModuleEnabled = new Set(mods.filter(m => m.enabled).map(m => m.id));
+    } else {
+      for (const m of mods) if (!dashModuleOrder.includes(m.id)) dashModuleOrder.push(m.id);
+    }
+    renderDashModulePicker();
+  } catch {}
+}
+let dashSearching = false;
+async function searchDashYouTube() {
+  if (dashSearching) return;
+  const q = (document.getElementById('dashQuery')?.value || '').trim();
+  if (!q) return alert('Escribe algo para buscar en YouTube.');
+  dashSearching = true;
+  const box = document.getElementById('dashSearchResults');
+  box.classList.remove('hidden');
+  box.innerHTML = '<div class="text-xs text-slate-400 p-2">Buscando en YouTube...</div>';
+  try {
+    const res = await api('/api/youtube/search?q=' + encodeURIComponent(q));
+    const items = res.items || [];
+    if (!items.length) { box.innerHTML = '<div class="text-xs text-slate-400 p-2">Sin resultados.</div>'; return; }
+    box.innerHTML = items.map(it => {
+      const dur = Number(it.duration_seconds || 0);
+      const dataStr = JSON.stringify({url: it.url, title: it.title, duration_seconds: dur, channel_name: it.channel_name || ''}).replace(/'/g, '&#39;');
+      return `<button type="button" onclick='pickDashVideo(${dataStr})' class="text-left p-2 rounded-lg bg-slate-950 border border-slate-700 hover:border-amber-400 text-xs space-y-1">
+        <div class="font-semibold text-slate-100 line-clamp-2">${esc(it.title)}</div>
+        <div class="text-slate-400">${esc(it.channel_name || '')} · ${dur}s</div>
+      </button>`;
+    }).join('');
+  } catch (e) {
+    box.innerHTML = `<div class="text-xs text-red-400 p-2">${esc(e.message)}</div>`;
+  } finally {
+    dashSearching = false;
+  }
+}
+function syncDashDurationFields() {
+  const sEl = document.getElementById('dashStartSec');
+  const eEl = document.getElementById('dashEndSec');
+  const lEl = document.getElementById('dashLongSec');
+  const shEl = document.getElementById('dashShortSec');
+  const lWrap = document.getElementById('dashLongSecWrap');
+  if (!sEl || !eEl || !lEl) return;
+  const hasRange = sEl.value !== '' && eEl.value !== '' && Number(eEl.value) > Number(sEl.value);
+  lEl.disabled = hasRange;
+  if (lWrap) lWrap.title = hasRange ? 'Se usa el rango Inicio → Fin' : 'Duración para búsqueda automática';
+  if (hasRange) {
+    const rangeSec = Math.max(5, Math.min(3600, Math.round(Number(eEl.value) - Number(sEl.value))));
+    lEl.value = String(rangeSec);
+    // Keep Short <= Horizontal automatically on short tests
+    if (shEl && Number(shEl.value) > rangeSec) {
+      shEl.value = String(Math.max(5, Math.min(40, rangeSec)));
+    }
+  }
+}
+function applyMonetizationPreset() {
+  const sEl = document.getElementById('dashStartSec');
+  const eEl = document.getElementById('dashEndSec');
+  const lEl = document.getElementById('dashLongSec');
+  const shEl = document.getElementById('dashShortSec');
+  if (sEl) sEl.value = '';
+  if (eEl) eEl.value = '';
+  if (lEl) { lEl.disabled = false; lEl.value = '510'; } // 8:30 -> habilita mid-roll ads
+  if (shEl) shEl.value = '40'; // 35-45s -> mejor retención + embudo al largo
+}
+function pickDashVideo(v) {
+  dashSelectedVideo = v;
+  const box = document.getElementById('dashPickedVideo');
+  box.classList.remove('hidden');
+  box.innerHTML = `<span><b class="text-amber-300">Video elegido:</b> ${esc(v.title)} (${v.duration_seconds}s)</span><button type="button" onclick="clearDashVideo()" class="text-red-400 underline">Quitar</button>`;
+  if (!document.getElementById('dashStartSec').value) document.getElementById('dashStartSec').value = '0';
+  if (!document.getElementById('dashEndSec').value && v.duration_seconds) document.getElementById('dashEndSec').value = String(Math.min(60, v.duration_seconds));
+  syncDashDurationFields();
+}
+function clearDashVideo() {
+  dashSelectedVideo = null;
+  document.getElementById('dashPickedVideo').classList.add('hidden');
+  syncDashDurationFields();
+}
+async function checkComfyStatus() {
+  const pill = document.getElementById('comfyStatusPill');
+  const iframe = document.getElementById('comfyIframe');
+  const offline = document.getElementById('comfyOfflineBox');
+  try {
+    const res = await api('/api/comfyui/config');
+    const url = res.url || '';
+    const inp = document.getElementById('comfyUrlInput');
+    if (inp && (res.auto_discovered || !inp.value)) inp.value = url;
+    if (res.discovery_topic) {
+      const cmdEl = document.getElementById('comfyLaunchCmd');
+      if (cmdEl) cmdEl.textContent = [
+        "import json, sys, tarfile, urllib.request",
+        "from pathlib import Path",
+        "root = Path('/tmp/comfy')",
+        "if not (root / 'scripts' / 'comfy_factory.py').is_file():",
+        "    tars = sorted(Path('/kaggle/input').rglob('comfyui-factory.tar.gz'))",
+        "    if not tars:",
+        "        raise FileNotFoundError('Falta comfyui-factory.tar.gz en /kaggle/input')",
+        "    root.mkdir(parents=True, exist_ok=True)",
+        "    with tarfile.open(tars[0], 'r:gz') as tf: tf.extractall(root)",
+        "sh = root / 'scripts' / 'start_comfyui_tunnel.sh'",
+        "stxt = sh.read_text(encoding='utf-8')",
+        "if '--enable-cors-header' not in stxt:",
+        "    sh.write_text(stxt.replace('\"--preview-method\" \"none\"', '\"--preview-method\" \"none\" \"--enable-cors-header\" \"*\"'), encoding='utf-8')",
+        "sys.path.insert(0, str(root / 'scripts'))",
+        "import comfy_factory",
+        "if not comfy_factory.is_ready():",
+        "    comfy_factory.install(download_models=False)",
+        "info = comfy_factory.start(tunnel=True)",
+        "print('PUBLIC_URL:', info['public_url'])",
+        `urllib.request.urlopen(urllib.request.Request('https://ntfy.sh/${res.discovery_topic}', data=json.dumps({'url': info['public_url']}).encode(), method='POST'))`,
+      ].join('\n');
+    }
+    const link = document.getElementById('comfyOpenLink');
+    if (link) link.href = url || '#';
+    if (res.reachable && url) {
+      if (offline) offline.classList.add('hidden');
+      if (iframe) {
+        iframe.classList.remove('hidden');
+        if (iframe.src !== url && iframe.src !== url + '/') iframe.src = url;
+      }
+      if (pill) {
+        pill.className = res.gpu_active
+          ? 'text-xs px-3 py-1.5 rounded-full font-bold bg-emerald-700 text-white'
+          : 'text-xs px-3 py-1.5 rounded-full font-bold bg-amber-600 text-white';
+        pill.textContent = res.gpu_active ? `Online · GPU ${res.device}` : `Online · CPU (${res.device || 'sin GPU'})`;
+      }
+    } else {
+      if (iframe) {
+        iframe.classList.add('hidden');
+        if (iframe.src !== 'about:blank') iframe.src = 'about:blank';
+      }
+      if (offline) offline.classList.remove('hidden');
+      if (pill) {
+        pill.className = 'text-xs px-3 py-1.5 rounded-full font-bold bg-red-800 text-red-100';
+        pill.textContent = url ? 'Offline / túnel expirado' : 'Sin URL configurada';
+      }
+    }
+  } catch (e) {
+    if (pill) pill.textContent = 'Error verificando';
+  }
+}
+async function discoverComfyTunnel() {
+  const pill = document.getElementById('comfyStatusPill');
+  if (pill) { pill.className = 'text-xs px-3 py-1.5 rounded-full font-bold bg-sky-700 text-white'; pill.textContent = 'Buscando túnel activo...'; }
+  try {
+    const res = await api('/api/comfyui/discover', { method: 'POST' });
+    if (res.found && res.url) {
+      const inp = document.getElementById('comfyUrlInput');
+      if (inp) inp.value = res.url;
+      await checkComfyStatus();
+    } else {
+      await checkComfyStatus();
+    }
+  } catch (e) {
+    if (pill) pill.textContent = 'Error buscando túnel';
+  }
+}
+function copyComfyCmd() {
+  const txt = document.getElementById('comfyLaunchCmd')?.textContent || '';
+  if (txt) navigator.clipboard?.writeText(txt).catch(() => {});
+}
+async function saveComfyUrl() {
+  const url = (document.getElementById('comfyUrlInput')?.value || '').trim();
+  try {
+    await api('/api/comfyui/config', { method: 'PUT', body: JSON.stringify({ url }) });
+    await checkComfyStatus();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+async function resetDashRun() {
+  try {
+    const res = await api('/api/run-now/reset', { method: 'POST' });
+    const btn = document.getElementById('dashRunBtn');
+    const rst = document.getElementById('dashResetBtn');
+    if (btn) { btn.disabled = false; btn.classList.remove('opacity-50'); }
+    if (rst) rst.classList.add('hidden');
+    const msg = document.getElementById('dashProgressMsg');
+    if (msg) msg.textContent = res.message || 'Listo para ejecutar.';
+    await loadLiveStatus(true);
+  } catch (err) {
+    alert('Error al destrabar: ' + err.message);
+  }
+}
+async function runDashNow(e) {
+  e.preventDefault();
+  const query = dashQuery.value.trim();
+  const privacy = dashPrivacy.value;
+  const startRaw = document.getElementById('dashStartSec')?.value;
+  const endRaw = document.getElementById('dashEndSec')?.value;
+  const start_seconds = startRaw !== '' && startRaw != null ? Number(startRaw) : null;
+  const end_seconds = endRaw !== '' && endRaw != null ? Number(endRaw) : null;
+  const long_seconds = Math.max(5, Math.min(3600, Number(document.getElementById('dashLongSec')?.value || 60)));
+  const short_seconds = Math.max(5, Math.min(59, Number(document.getElementById('dashShortSec')?.value || 30)));
+  if (!query && !dashSelectedVideo) return alert('Escribe un tema o elige un video de YouTube.');
+  if (!dashSelectedVideo && query) {
+    await searchDashYouTube();
+    dashProgressMsg.textContent = '👆 Elige un video de la lista de resultados y vuelve a pulsar ▶ Ejecutar (así nunca elige solo).';
+    return;
+  }
+  if (start_seconds !== null && end_seconds !== null && end_seconds <= start_seconds) {
+    dashProgressMsg.textContent = 'Error: el tiempo Fin (s) debe ser mayor que Inicio (s).';
+    return;
+  }
+  const modules = dashModuleOrder.filter(id => dashModuleEnabled.has(id));
+  const payload = { query, privacy, modules, long_seconds, short_seconds, start_seconds, end_seconds };
+  if (dashSelectedVideo) {
+    payload.selected_video_url = dashSelectedVideo.url;
+    payload.selected_video_title = dashSelectedVideo.title;
+    payload.selected_video_duration = dashSelectedVideo.duration_seconds;
+    payload.selected_video_channel = dashSelectedVideo.channel_name;
+  }
+  dashRunBtn.disabled = true;
+  try {
+    await api('/api/run-now', { method: 'POST', body: JSON.stringify(payload) });
+    document.getElementById('dashResetBtn')?.classList.remove('hidden');
+    pollRun();
+    loadLiveStatus(true);
+  } catch (err) {
+    dashRunBtn.disabled = false;
+    dashProgressMsg.textContent = 'No se pudo iniciar: ' + err.message;
+    if (/409|en curso|cola|queued/i.test(err.message || '')) {
+      document.getElementById('dashResetBtn')?.classList.remove('hidden');
+    }
+  }
+}
+async function loadTab(name) {
+  if (name === 'dash') {
+    await loadLiveStatus(false);
+  } else if (name === 'disc') {
+    await loadCalendar();
+  } else if (name === 'clips') {
+    const rows = await api('/api/clips');
+    clipsList.innerHTML = rows.map(c => { const ready = c.status === 'approved' && ['owned_or_cc','granted','operator_approved'].includes(c.license_status) && !c.used_in_publication;
+      const clipId = Number(c.id);
+      return `<div class="p-3 bg-slate-900 rounded-lg border border-slate-800 grid md:grid-cols-[320px_1fr] gap-4">
+      <div>${previewMarkup(c.source_url, c.title)}</div><div class="space-y-2"><div class="font-bold">${esc(c.title)} <span class="text-xs text-amber-400">[${esc(c.status)}]</span></div>
+      <div class="text-xs text-slate-400 break-all">${esc(c.source_url)}</div><div class="text-xs text-slate-400">${c.used_in_publication ? 'Publicado: '+esc(c.used_in_publication) : 'Permiso: '+esc(c.license_status)}</div>
+      ${ready ? `<label class="inline-flex items-center gap-2 text-sm text-emerald-300"><input class="clipSelect" type="checkbox" value="${clipId}" /> Seleccionar para Run Now</label>` : !c.used_in_publication ? `<div class="flex flex-wrap gap-2"><select id="licStatus-${clipId}" class="p-2 rounded bg-slate-800 text-xs"><option value="owned_or_cc">Es mío / CC / tengo permiso</option><option value="granted">Permiso otorgado</option></select><button onclick="approveClip(${clipId})" class="px-2 py-1 text-xs bg-emerald-700 rounded">Aprobar para publicar</button></div>` : ''}
+      <button onclick="delItem('/api/clips/${clipId}','clips')" class="px-2 py-1 text-xs bg-red-700 rounded">Eliminar</button></div></div>`;
+    }).join('');
+  } else if (name === 'jobs') {
+    const rows = await api('/api/jobs');
+    jobsList.innerHTML = rows.map(j => `<div class="p-3 bg-slate-900 rounded-lg border border-slate-800 flex justify-between">
+      <div><b>${esc(j.name)}</b> — "${esc(j.headline)}" <span class="text-xs text-amber-400">[${esc(j.status)}]</span></div>
+      <button onclick="delItem('/api/jobs/${Number(j.id)}','jobs')" class="px-2 py-1 text-xs bg-red-700 rounded">Eliminar</button></div>`).join('');
+  } else if (name === 'pubs') {
+    const rows = await api('/api/publications');
+    document.getElementById('tab-pubs').innerHTML = rows.map(p => `<div class="p-3 bg-slate-900 rounded-lg border border-slate-800 flex justify-between items-center">
+      <div><span class="uppercase text-xs px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-bold">${esc(p.pub_type)}</span> <b>${esc(p.title)}</b>
+      <div class="text-xs text-slate-400 mt-1">Programado UTC: ${esc(p.publish_at || 'Inmediato')} | ${safeLinkMarkup(p.url, 'Ver Video')} | ${safeLinkMarkup(p.studio_url, 'Abrir en YouTube Studio (vincular Related Video)', 'text-emerald-400 underline')}</div></div>
+      <button onclick="delItem('/api/publications/${Number(p.id)}','pubs')" class="px-2 py-1 text-xs bg-red-700 rounded">X</button></div>`).join('');
+  } else if (name === 'lic') {
+    const rows = await api('/api/licenses');
+    licList.innerHTML = rows.map(l => `<div class="p-3 bg-slate-900 rounded-lg border border-slate-800 space-y-1">
+      <div class="flex justify-between"><b>${esc(l.creator_name)} (${esc(l.contact_channel)}) — [${esc(l.status)}]</b>
+      <div class="flex gap-2">
+        <button data-grant-license data-id="${Number(l.id)}" data-creator="${esc(l.creator_name)}" data-contact="${esc(l.contact_channel)}" data-url="${esc(l.clip_url)}" class="px-2 py-1 text-xs bg-emerald-600 rounded">Marcar Aprobada</button>
+        <button onclick="delItem('/api/licenses/${Number(l.id)}','lic')" class="px-2 py-1 text-xs bg-red-700 rounded">X</button>
+      </div></div>
+      <div class="text-xs text-slate-300 bg-slate-950 p-2 rounded">${esc(l.template_msg)}</div></div>`).join('');
+    licList.querySelectorAll('[data-grant-license]').forEach(button => {
+      button.addEventListener('click', () => grantLic(
+        Number(button.dataset.id), button.dataset.creator, button.dataset.contact, button.dataset.url
+      ));
+    });
+
+  } else if (name === 'modules') {
+    await Promise.all([loadModules(), loadBuiltinEffects()]);
+  } else if (name === 'comfy') {
+    await checkComfyStatus();
+  } else if (name === 'cfg') {
+    const cfg = await api('/api/settings');
+    cfg.output = cfg.output || {};
+    processingMode.value = cfg.output.processing_mode || 'fast';
+    cfgLongMin.value = cfg.output.long_min_seconds ?? 180;
+    cfgLongMax.value = cfg.output.long_max_seconds ?? 720;
+    cfgShortMin.value = cfg.output.short_min_seconds ?? 30;
+    cfgShortMax.value = cfg.output.short_max_seconds ?? 45;
+    cfgMaxUploads.value = cfg.output.max_uploads_per_24h ?? 2;
+    cfgJson.value = JSON.stringify(cfg, null, 2);
+  }
+}
+let currentScheduleData = { runs_per_day: 1, start_time: '10:00', slots: [] };
+function renderSlotEditors() {
+  const count = Number(document.getElementById('runsPerDay')?.value || 1);
+  const start = document.getElementById('scheduleTime')?.value || '10:00';
+  const [bh, bm] = start.split(':').map(Number);
+  const stepMin = Math.floor((24 * 60) / count);
+  const existing = [...document.querySelectorAll('.slotRow')].map((row, i) => ({
+    query: row.querySelector('.slotQuery')?.value || '',
+    modules: [...row.querySelectorAll('.slotModChk:checked')].map(c => c.value),
+  }));
+  const listEl = document.getElementById('dailySlotsList');
+  if (!listEl) return;
+  const rowsHtml = [];
+  for (let i = 0; i < count; i++) {
+    const totalMin = ((bh || 0) * 60 + (bm || 0) + i * stepMin) % (24 * 60);
+    const hhmm = `${String(Math.floor(totalMin / 60)).padStart(2, '0')}:${String(totalMin % 60).padStart(2, '0')}`;
+    const saved = existing[i] || (currentScheduleData.slots || [])[i] || { query: '', modules: ['seam-carving'] };
+    const selectedSet = new Set(saved.modules || []);
+    const modChecks = cachedAllModules.map(m => `<label class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-xs cursor-pointer"><input type="checkbox" class="slotModChk" value="${esc(m.id)}" ${selectedSet.has(m.id) ? 'checked' : ''} /><span>${esc(m.name)}</span></label>`).join('');
+    rowsHtml.push(`<div class="slotRow p-3 bg-slate-950 rounded-lg border border-slate-800 space-y-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <b class="text-sm text-amber-300">Turno ${i + 1} · ${hhmm}</b>
+        <span class="text-xs text-slate-500">Busca → aplica módulos → sube horizontal + Short</span>
+      </div>
+      <input class="slotQuery w-full p-2.5 rounded bg-slate-800 border border-slate-700 text-sm" placeholder="Frase de búsqueda para el turno ${i + 1} (ej.: funny cats compilation)" value="${esc(saved.query || '')}" maxlength="200" />
+      <div class="flex flex-wrap gap-2">${modChecks || '<span class="text-xs text-slate-500">Cargando módulos...</span>'}</div>
+    </div>`);
+  }
+  listEl.innerHTML = rowsHtml.join('');
+}
+async function saveDailySlots() {
+  const runs_per_day = Number(document.getElementById('runsPerDay').value || 1);
+  const start_time = document.getElementById('scheduleTime').value || '10:00';
+  const slots = [...document.querySelectorAll('.slotRow')].map(row => ({
+    query: (row.querySelector('.slotQuery')?.value || '').trim(),
+    modules: [...row.querySelectorAll('.slotModChk:checked')].map(c => c.value),
+  }));
+  const statusEl = document.getElementById('slotsSaveStatus');
+  if (statusEl) statusEl.textContent = 'Guardando y sincronizando con Kaggle...';
+  try {
+    const long_seconds = Number(document.getElementById('scheduleLongSeconds').value);
+    const short_seconds = Number(document.getElementById('scheduleShortSeconds').value);
+    const res = await api('/api/calendar/slots', { method: 'PUT', body: JSON.stringify({ runs_per_day, start_time, long_seconds, short_seconds, slots }) });
+    if (statusEl) statusEl.textContent = res.synced_to_kaggle ? `Guardado (${runs_per_day} turnos/día cada ${Math.round(24 / runs_per_day)}h) y sincronizado a Kaggle ✓` : 'Guardado localmente ✓';
+    await loadCalendar();
+  } catch (err) {
+    if (statusEl) statusEl.textContent = 'Error: ' + err.message;
+  }
+}
+async function loadCalendar() {
+  const [data, mods] = await Promise.all([api('/api/calendar'), api('/api/modules')]);
+  cachedAllModules = mods;
+  const toggleEl = document.getElementById('scheduleEnabledToggle');
+  const labelEl = document.getElementById('scheduleEnabledLabel');
+  if (toggleEl) toggleEl.checked = Boolean(data.enabled);
+  if (labelEl) {
+    labelEl.textContent = data.enabled ? 'Calendario ACTIVO (ON)' : 'Calendario APAGADO (OFF)';
+    labelEl.className = data.enabled ? 'font-bold text-emerald-300' : 'font-bold text-slate-400';
+  }
+  currentScheduleData = data.schedule || { runs_per_day: 1, start_time: data.time || '10:00', slots: [] };
+  const rpdEl = document.getElementById('runsPerDay');
+  if (rpdEl) rpdEl.value = String(currentScheduleData.runs_per_day || 1);
+  calendarDate.min=data.days[0]?.date || '';
+  if (!calendarDate.value) calendarDate.value=data.days[1]?.date || '';
+  scheduleTime.value=currentScheduleData.start_time || data.time;
+  scheduleLongSeconds.value=currentScheduleData.long_seconds ?? 60;
+  scheduleShortSeconds.value=currentScheduleData.short_seconds ?? 30;
+  scheduleTimezone.textContent=data.timezone;
+  renderSlotEditors();
+  calendarList.innerHTML=data.days.map(d=>`<div class="p-3 bg-slate-950 rounded-lg border border-slate-800 flex flex-wrap justify-between gap-2"><div><b>${new Date(d.date+'T12:00:00').toLocaleDateString('es-CL',{weekday:'long',day:'numeric',month:'short'})}</b> <span class="text-xs text-slate-500">${d.is_override?'Búsqueda nueva':'Repite la última'}</span><div>${d.query?esc(d.query):'<span class="text-slate-500">Sin frase configurada</span>'}</div>${d.run?`<div class="text-xs text-sky-300">Estado del día: ${esc(d.run.status)} · ${new Date(d.run.updated_at).toLocaleTimeString('es-CL',{hour:'2-digit',minute:'2-digit'})}</div>`:''}</div>${d.is_override?`<button data-calendar-date="${esc(d.date)}" onclick="deleteCalendarEntry(this.dataset.calendarDate)" class="px-2 py-1 text-xs bg-red-800 rounded">Quitar cambio</button>`:''}</div>`).join('');
+  const history=await api('/api/run-history');
+  runHistoryList.innerHTML=history.length?history.map(r=>`<div class="p-3 bg-slate-950 rounded-lg border border-slate-800"><div class="flex flex-wrap justify-between gap-2"><b>${esc(r.query)}</b><span class="text-xs ${r.status==='error'?'text-red-300':'text-sky-300'}">${esc(r.status)} · ${esc(r.phase)} · ${Math.round(r.percent)}%</span></div><div class="text-sm text-slate-300">${esc(r.message)}</div><div class="text-xs text-slate-500">${r.mode==='scheduled'?'Calendario '+esc(r.scheduled_for):'Ahora'} · ${new Date(r.started_at).toLocaleString('es-CL')}</div>${(r.outputs||[]).map(o=>safeLinkMarkup(o.url, `${o.kind}: ${o.title}`, 'text-xs text-sky-400 underline mr-3')).join('')}</div>`).join(''):'<p class="text-sm text-slate-500">Todavía no hay ejecuciones.</p>';
+}
+async function runSearchNow(e) {
+  e.preventDefault(); const query=searchNowQuery.value.trim(); const privacy=searchNowPrivacy?searchNowPrivacy.value:'public'; if (!query) return;
+  const long_seconds=Number(searchNowLongSeconds.value || 60); const short_seconds=Number(searchNowShortSeconds.value || 30);
+  searchNowButton.disabled=true; searchNowStatus.textContent='Iniciando búsqueda por frase…'; searchNowCandidates.innerHTML='';
+  try { await api('/api/run-now',{method:'POST',body:JSON.stringify({query, privacy, long_seconds, short_seconds})}); showTab('jobs'); pollRun(); }
+  catch(err) { searchNowButton.disabled=false; searchNowStatus.textContent='No se pudo iniciar: '+err.message; }
+}
+async function saveCalendarEntry(e) { e.preventDefault(); try { await api('/api/calendar',{method:'POST',body:JSON.stringify({search_date:calendarDate.value,query:calendarQuery.value})}); calendarQuery.value=''; await loadCalendar(); } catch(err) { alert(err.message); } }
+async function deleteCalendarEntry(day) { await api('/api/calendar/'+encodeURIComponent(day),{method:'DELETE'}); await loadCalendar(); }
+async function saveScheduleTime() { try { await api('/api/calendar/time',{method:'PUT',body:JSON.stringify({time:scheduleTime.value})}); await loadCalendar(); } catch(err) { alert(err.message); } }
+async function toggleScheduleEnabled() {
+  const toggleEl = document.getElementById('scheduleEnabledToggle');
+  const enabled = Boolean(toggleEl && toggleEl.checked);
+  try {
+    const res = await api('/api/calendar/enabled', { method: 'PUT', body: JSON.stringify({ enabled }) });
+    await loadCalendar();
+    if (!res.synced_to_kaggle) alert('Guardado localmente (no se pudo sincronizar a Kaggle automáticamente; usa Push a Kaggle).');
+  } catch (err) {
+    alert(err.message);
+    await loadCalendar();
+  }
+}
+async function quickToggleSchedule(enabled) {
+  try {
+    await api('/api/calendar/enabled', { method: 'PUT', body: JSON.stringify({ enabled }) });
+    await loadLiveStatus(false);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+async function refreshTrends() { await api('/api/discovery/refresh', { method: 'POST' }); loadTab('disc'); }
+async function promoteTrend(t, u) {
+  await api('/api/clips', { method: 'POST', body: JSON.stringify({ title: decodeURIComponent(t), source_url: decodeURIComponent(u), status: 'pending', license_status: 'pending' }) });
+  alert('Agregado a Pendientes en Biblioteca');
+  showTab('clips');
+}
+async function addClip(e) {
+  e.preventDefault();
+  await api('/api/clips', { method: 'POST', body: JSON.stringify({ title: cTitle.value, source_url: cUrl.value, category: cCat.value, narration: cNar.value, status: cLic.value === 'pending' ? 'pending' : 'approved', license_status: cLic.value }) });
+  e.target.reset(); loadTab('clips');
+}
+async function approveClip(id) {
+  const rows = await api('/api/clips'); const c = rows.find(x => x.id === id); if (!c) return;
+  const license_status = document.getElementById('licStatus-' + id).value;
+  await api('/api/clips/' + id, { method:'PUT', body:JSON.stringify({title:c.title,source_url:c.source_url,category:c.category,narration:c.narration,short_hook:c.short_hook,status:'approved',license_status}) });
+  loadTab('clips');
+}
+async function addJob(e) {
+  e.preventDefault();
+  await api('/api/jobs', { method: 'POST', body: JSON.stringify({ name: jName.value, headline: jHead.value }) });
+  e.target.reset(); loadTab('jobs');
+}
+async function addLicense(e) {
+  e.preventDefault();
+  await api('/api/licenses', { method: 'POST', body: JSON.stringify({ creator_name: licCreator.value, contact_channel: licContact.value, clip_url: licUrl.value }) });
+  e.target.reset(); loadTab('lic');
+}
+async function grantLic(id, c, ch, u) {
+  await api('/api/licenses/' + id, { method: 'PUT', body: JSON.stringify({ creator_name: c, contact_channel: ch, clip_url: u, status: 'granted' }) });
+  loadTab('lic');
+}
+async function delItem(url, tab) { await api(url, { method: 'DELETE' }); loadTab(tab); }
+async function loadModules() {
+  const modules=await api('/api/modules');
+  cachedAllModules = modules;
+  modulesList.innerHTML=modules.length?modules.map((m, idx)=>`<div class="p-4 bg-slate-900 rounded-lg border border-slate-800 flex flex-wrap items-center justify-between gap-3"><div><b>${esc(m.name)}</b> <span class="text-xs text-slate-400">v${esc(m.version)} · ${esc(m.id)}</span><div class="text-xs text-slate-500">Runtime ${esc(m.runtime)} · ${esc(m.entrypoint || 'run.sh')} recibe entrada, salida y variante</div>${m.description ? `<div class="text-xs text-slate-300 mt-1">${esc(m.description)}</div>` : ''}</div><div class="flex flex-wrap items-center gap-2"><label class="text-sm mr-2"><input class="moduleEnable mr-1" type="checkbox" value="${esc(m.id)}" ${m.enabled?'checked':''}/> Activo por defecto</label><button data-move-up="${idx}" class="px-2 py-1 rounded bg-slate-800 text-xs" title="Subir orden">▲</button><button data-move-down="${idx}" class="px-2 py-1 rounded bg-slate-800 text-xs" title="Bajar orden">▼</button><button data-test-module="${esc(m.id)}" class="px-3 py-2 rounded bg-sky-700 text-sm">Probar en Kaggle (preview)</button><button data-delete-module="${esc(m.id)}" class="px-3 py-2 rounded bg-red-800 text-sm">Eliminar</button></div></div>`).join(''):'<p class="text-sm text-slate-500">Todavía no hay módulos externos. Puedes subir un ZIP arriba.</p>';
+  modulesList.querySelectorAll('[data-test-module]').forEach(button => button.addEventListener('click', () => testModule(button.dataset.testModule)));
+  modulesList.querySelectorAll('[data-delete-module]').forEach(button => button.addEventListener('click', () => deleteModule(button.dataset.deleteModule)));
+  modulesList.querySelectorAll('[data-move-up]').forEach(button => button.addEventListener('click', () => moveModuleRow(Number(button.dataset.moveUp), -1)));
+  modulesList.querySelectorAll('[data-move-down]').forEach(button => button.addEventListener('click', () => moveModuleRow(Number(button.dataset.moveDown), 1)));
+}
+async function moveModuleRow(index, delta) {
+  const rows = [...modulesList.children];
+  const target = index + delta;
+  if (target < 0 || target >= rows.length) return;
+  if (delta < 0) modulesList.insertBefore(rows[index], rows[target]);
+  else modulesList.insertBefore(rows[target], rows[index]);
+  await saveModules();
+}
+function updateSeamStrengthLabel() {
+  fxSeamStrengthValue.textContent = `${Math.round(Number(fxSeamStrength.value) * 100)}%`;
+}
+async function loadBuiltinEffects() {
+  try {
+    const cfg = await api('/api/settings');
+    const seam = cfg.seam_carving || {};
+    fxSeamAxis.value = seam.axis || 'both';
+    fxSeamPolarity.value = seam.polarity || 'beats';
+    fxSeamResponse.value = seam.response || 'liquid';
+    fxSeamStrength.value = Math.max(0.5, Math.min(4, Number(seam.strength ?? 1.65)));
+    updateSeamStrengthLabel();
+  } catch (err) {
+    fxBuiltinMsg.textContent = 'No se pudo cargar la configuración: ' + err.message;
+  }
+}
+async function saveBuiltinEffects() {
+  try {
+    const result = await api('/api/settings', {
+      method: 'PUT',
+      body: JSON.stringify({
+        seam_carving: {
+          axis: fxSeamAxis.value,
+          polarity: fxSeamPolarity.value,
+          response: fxSeamResponse.value,
+          strength: Number(fxSeamStrength.value),
+        },
+      }),
+    });
+    fxBuiltinMsg.textContent = result.synced_to_kaggle ? 'Parámetros guardados y sincronizados con Kaggle.' : 'Parámetros guardados localmente.';
+    return true;
+  } catch (err) {
+    fxBuiltinMsg.textContent = 'Error al guardar: ' + err.message;
+    return false;
+  }
+}
+async function saveAndTestSeamCarving() {
+  if (!await saveBuiltinEffects()) return;
+  fxBuiltinMsg.textContent = 'Preparando el preview con el último video…';
+  try {
+    await api('/api/modules/test', { method: 'POST', body: JSON.stringify({ module_id: 'seam-carving' }) });
+    showTab('jobs');
+    pollRun();
+  } catch (err) {
+    fxBuiltinMsg.textContent = 'No se pudo generar el preview: ' + err.message;
+  }
+}
+async function copyConversionPrompt() {
+  const txt = `Convert the attached video-processing script into one uploadable Linux module for my Kaggle video pipeline.\n\nReturn a ZIP package with:\n- module.json at the ZIP root: id, name, version, runtime ("bash" or "python"), entrypoint ("run.sh" or "run.py").\n- run.sh (for bash/ffmpeg) or run.py (for python/OpenCV/PyTorch), accepting: input.mp4 output.mp4 horizontal|vertical.\n- install.sh or requirements.txt only if dependencies must be installed in Kaggle.\n\nPreserve input audio, resolution, and duration within 1 second. Write finished MP4 to the exact output argument. Do not access local PC files or credentials.`;
+  try {
+    await navigator.clipboard.writeText(txt);
+    copyPromptStatus.textContent = 'Prompt copiado al portapapeles ✓';
+  } catch {
+    copyPromptStatus.textContent = 'Copia el texto desde modules/PROMPT_CONVERSION.md';
+  }
+}
+async function uploadModule(e) {
+  e.preventDefault(); const file=moduleZip.files[0]; if(!file) return;
+  moduleMessage.textContent='Subiendo y validando ZIP…';
+  try { const r=await fetch('/api/modules/upload',{method:'POST',headers:{'Content-Type':'application/zip'},body:file}); const data=await r.json(); if(!r.ok) throw new Error(data.detail||r.statusText); moduleMessage.textContent=`Módulo instalado: ${data.module.name}.`; e.target.reset(); await loadModules(); }
+  catch(err) { moduleMessage.textContent='No se pudo subir: '+err.message; }
+}
+async function saveModules() {
+  try { const enabled=[...document.querySelectorAll('.moduleEnable:checked')].map(x=>x.value); await api('/api/modules',{method:'PUT',body:JSON.stringify({enabled})}); moduleMessage.textContent='Módulos activos guardados.'; await loadModules(); }
+  catch(err) { moduleMessage.textContent='No se pudo guardar: '+err.message; }
+}
+async function testModule(id) {
+  moduleMessage.textContent='Preparando prueba remota en Kaggle…';
+  try { await api('/api/modules/test',{method:'POST',body:JSON.stringify({module_id:id})}); showTab('jobs'); pollRun(); }
+  catch(err) { moduleMessage.textContent='No se pudo iniciar: '+err.message; }
+}
+async function deleteModule(id) {
+  if(!confirm('¿Eliminar este módulo?')) return;
+  try { await api('/api/modules/'+encodeURIComponent(id),{method:'DELETE'}); moduleMessage.textContent='Módulo eliminado.'; await loadModules(); }
+  catch(err) { moduleMessage.textContent='No se pudo eliminar: '+err.message; }
+}
+async function saveCfg() {
+  const cfg = JSON.parse(cfgJson.value);
+  cfg.output = cfg.output || {};
+  cfg.seam_carving = cfg.seam_carving || {};
+  cfg.output.processing_mode = processingMode.value;
+  cfg.output.long_min_seconds = Number(cfgLongMin.value || 180);
+  cfg.output.long_max_seconds = Number(cfgLongMax.value || 720);
+  cfg.output.short_min_seconds = Number(cfgShortMin.value || 30);
+  cfg.output.short_max_seconds = Number(cfgShortMax.value || 45);
+  cfg.output.max_uploads_per_24h = Number(cfgMaxUploads.value || 2);
+  cfg.seam_carving.temporal_alpha = processingMode.value === 'stable' ? 0.72 : 0.0;
+  const result = await api('/api/settings', { method: 'PUT', body: JSON.stringify(cfg) });
+  cfgJson.value = JSON.stringify(cfg, null, 2);
+  processingModeStatus.textContent = `Guardado${result.synced_to_kaggle ? ' y sincronizado con Kaggle' : ' localmente'} (${cfg.output.long_min_seconds}-${cfg.output.long_max_seconds}s horizontal · ${cfg.output.short_min_seconds}-${cfg.output.short_max_seconds}s Short)`;
+}
+let renderedRunOutputSignature = null;
+let renderedSearchCandidateSignature = null;
+let renderedRunCandidateSignature = null;
+let runPollTimer = null;
+let runPollInFlight = false;
+let runPollAgain = false;
+function scheduleRunPoll(delay=1000) {
+  if (runPollTimer !== null) clearTimeout(runPollTimer);
+  runPollTimer = setTimeout(() => { runPollTimer = null; pollRun(); }, delay);
+}
+function renderRunState(s) {
+  const phaseLabels={starting:'Preparando',trend_search:'Buscando tendencias',source_search:'Buscando fuentes CC',source_selected:'Fuentes elegidas',search:'Buscando por frase',selected:'Candidato elegido',youtube:'Revisando canal',download:'Descargando en Kaggle',render_horizontal:'Renderizando horizontal',upload_horizontal:'Subiendo horizontal a YouTube',render_vertical:'Renderizando Short',upload_vertical:'Subiendo Short a YouTube',module:'Ejecutando módulo',verify_upload:'Verificando video en YouTube',kaggle_push:'Enviando trabajo a Kaggle',kaggle_launch:'Lanzando Kaggle',kaggle_queued:'En cola de Kaggle',kaggle_running:'Kaggle procesando',kaggle_sync:'Sincronizando estado',complete:'Terminado',error:'Error',empty:'Sin clips',limit:'Límite diario'};
+  const running = s.status === 'running';
+  runNowBtn.disabled = running;
+  runNowBtn.classList.toggle('opacity-50', running);
+  const campaignBtn = document.getElementById('privateCampaignBtn');
+  if (campaignBtn) { campaignBtn.disabled = running; campaignBtn.classList.toggle('opacity-50', running); }
+  runNowState.textContent = s.message || 'Listo';
+  runProgressBar.style.width = `${Math.max(0,Math.min(100,Number(s.percent||0)))}%`;
+  runPercent.textContent = `${Math.round(Number(s.percent||0))}%`;
+  runProgressText.textContent = phaseLabels[s.phase] || s.phase || 'Sin ejecución';
+  const uploadPercent = s.upload_percent == null ? null : Math.max(0,Math.min(100,Number(s.upload_percent)));
+  runUploadProgress.classList.toggle('hidden', uploadPercent == null);
+  if (uploadPercent != null) {
+    const uploadType=s.upload_type || (s.phase==='upload_horizontal'?'horizontal':s.phase==='upload_vertical'?'Short':'video');
+    document.getElementById('runUploadLabel').textContent=`Subiendo ${uploadType} a YouTube`;
+    document.getElementById('runUploadPercent').textContent=`${Math.round(uploadPercent)}%`;
+    document.getElementById('runUploadProgressBar').style.width=`${uploadPercent}%`;
+  } else {
+    document.getElementById('runUploadProgressBar').style.width='0%';
+  }
+  const outputsMarkup = (s.outputs || []).map(o => `<div class="p-3 bg-slate-950 rounded-lg border border-slate-700 space-y-2"><b>${esc(o.kind)} · ${esc(o.title)}</b>${o.file ? `<video class="w-full aspect-video bg-black rounded" controls preload="metadata" src="/api/run-files/${encodeURIComponent(o.file)}?v=${encodeURIComponent(s.run_id || '')}"></video>` : ''}<div>${o.url ? safeLinkMarkup(o.url, o.privacy_status==='private' ? 'Ver video privado' : 'Ver publicación') : '<span class="text-slate-400">Preview de prueba, sin publicar</span>'} ${o.privacy_status==='private' ? '<span class="text-xs text-sky-300">Privado</span>' : ''} ${o.studio_url ? `· ${safeLinkMarkup(o.studio_url, 'YouTube Studio', 'text-emerald-400 underline')}` : ''}</div></div>`).join('');
+  const outputSignature = JSON.stringify({run_id:s.run_id,outputs:s.outputs||[]});
+  const dashOutputsEl = document.getElementById('dashOutputs');
+  if (renderedRunOutputSignature !== outputSignature) {
+    runOutputs.innerHTML = outputsMarkup;
+    if (dashOutputsEl) dashOutputsEl.innerHTML = outputsMarkup;
+    renderedRunOutputSignature = outputSignature;
+  }
+  const dashBtn = document.getElementById('dashRunBtn');
+  if (dashBtn) { dashBtn.disabled = running; dashBtn.classList.toggle('opacity-50', running); }
+  const dashRst = document.getElementById('dashResetBtn');
+  if (dashRst) dashRst.classList.toggle('hidden', !running);
+  const dashBar = document.getElementById('dashProgressBar');
+  if (dashBar) dashBar.style.width = `${Math.max(0,Math.min(100,Number(s.percent||0)))}%`;
+  const dashMsg = document.getElementById('dashProgressMsg');
+  if (dashMsg) dashMsg.textContent = `${phaseLabels[s.phase] || s.phase || 'En espera'}: ${s.message || 'Listo'}`;
+  const dashPct = document.getElementById('dashProgressPct');
+  if (dashPct) dashPct.textContent = `${Math.round(Number(s.percent||0))}%`;
+  const dashBadge = document.getElementById('dashRunBadge');
+  if (dashBadge) dashBadge.textContent = running ? 'Ejecutando en Kaggle...' : (s.status === 'complete' ? 'Completado ✓' : (s.status === 'error' ? 'Error' : 'En espera'));
+  const dashUpBox = document.getElementById('dashUploadProgress');
+  if (dashUpBox) {
+    dashUpBox.classList.toggle('hidden', uploadPercent == null);
+    if (uploadPercent != null) {
+      const ut = s.upload_type || (s.phase==='upload_horizontal'?'horizontal':s.phase==='upload_vertical'?'Short':'video');
+      document.getElementById('dashUploadLabel').textContent = `Subiendo ${ut} a YouTube`;
+      document.getElementById('dashUploadPct').textContent = `${Math.round(uploadPercent)}%`;
+      document.getElementById('dashUploadBar').style.width = `${uploadPercent}%`;
+    }
+  }
+  if (typeof renderLiveTelemetry === 'function') renderLiveTelemetry(null, s);
+  const candidates=s.candidates||[];
+  const candidateSignature=JSON.stringify(candidates);
+  if (searchNowStatus) searchNowStatus.textContent=s.message||'Listo';
+  if (searchNowButton) searchNowButton.disabled=running;
+  const cards=candidates.map((c,i)=>`<div class="p-3 bg-slate-950 rounded-lg border ${i===0?'border-amber-400':'border-slate-700'} space-y-2">${previewMarkup(c.url,c.title)}<b>${i===0?'Candidato elegido · ':''}${esc(c.title)}</b><div class="text-xs text-slate-400">${esc(c.channel_name)} · ${Number(c.score).toLocaleString()} vistas · ${Number(c.views_per_day).toLocaleString()} vistas/día · ${Math.floor(c.duration_seconds/60)} min ${c.duration_seconds%60} s · ${Number(c.subscriber_count).toLocaleString()} suscriptores</div>${safeLinkMarkup(c.url, 'Abrir en YouTube', 'text-xs text-sky-400 underline')}</div>`).join('');
+  if (searchNowCandidates && renderedSearchCandidateSignature !== candidateSignature) {
+    searchNowCandidates.innerHTML=cards;
+    renderedSearchCandidateSignature=candidateSignature;
+  }
+  if (runCandidates && renderedRunCandidateSignature !== candidateSignature) {
+    runCandidates.innerHTML=cards;
+    renderedRunCandidateSignature=candidateSignature;
+  }
+}
+async function pollRun() {
+  if (runPollTimer !== null) { clearTimeout(runPollTimer); runPollTimer=null; }
+  if (runPollInFlight) { runPollAgain=true; return; }
+  runPollInFlight=true;
+  let keepPolling=false;
+  try {
+    const s=await api('/api/run-now');
+    renderRunState(s);
+    keepPolling=s.status==='running';
+    if (!keepPolling && document.getElementById('tab-disc') && !document.getElementById('tab-disc').classList.contains('hidden')) loadCalendar();
+    if (!keepPolling && document.getElementById('tab-dash') && !document.getElementById('tab-dash').classList.contains('hidden')) loadLiveStatus(true);
+  } catch (e) {
+    if (e.message === '401') { runPollAgain=false; return; }
+    runNowState.textContent='No se pudo leer el estado: '+e.message;
+    keepPolling=true;
+  } finally {
+    runPollInFlight=false;
+    const pollAgain=runPollAgain;
+    runPollAgain=false;
+    if (keepPolling || pollAgain) scheduleRunPoll(keepPolling?1000:250);
+  }
+}
+async function startRunNow() {
+  const clip_ids=[...document.querySelectorAll('.clipSelect:checked')].map(x=>Number(x.value));
+  const long_seconds=Number(document.getElementById('clipRunLongSeconds').value || 60); const short_seconds=Number(document.getElementById('clipRunShortSeconds').value || 30);
+  if (!clip_ids.length) { runNowState.textContent='Selecciona clips aprobados en Biblioteca antes de publicar.'; showTab('clips'); return; }
+  runNowBtn.disabled=true; runNowState.textContent='Iniciando…';
+  try { await api('/api/run-now',{method:'POST',body:JSON.stringify({clip_ids,long_seconds,short_seconds})}); showTab('jobs'); pollRun(); }
+  catch(e) { runNowBtn.disabled=false; runNowState.textContent='No se pudo iniciar: '+e.message; }
+}
+async function startPrivateCampaign() {
+  const button=document.getElementById('privateCampaignBtn');
+  if (button) button.disabled=true;
+  runNowState.textContent='Iniciando campaña privada en Kaggle…';
+  try { await api('/api/run-campaign',{method:'POST',body:JSON.stringify({pairs:2})}); showTab('jobs'); pollRun(); }
+  catch(e) { if (button) button.disabled=false; runNowState.textContent='No se pudo iniciar la campaña: '+e.message; }
+}
+async function boot() {
+  try {
+    await api('/api/me');
+    document.getElementById('loginBox').classList.add('hidden');
+    document.getElementById('appBox').classList.remove('hidden');
+    showTab('dash');
+    pollRun();
+  } catch (e) { showLogin(); }
+}
+boot();
+</script>
+</body>
+</html>

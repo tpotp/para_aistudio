@@ -1,0 +1,38 @@
+{
+  "1": {
+    "class_type": "VHS_LoadVideoFFmpegPath",
+    "inputs": {
+      "video": "__INPUT_VIDEO__",
+      "force_rate": 24,
+      "custom_width": 640,
+      "custom_height": 360,
+      "frame_load_cap": 120,
+      "start_time": 0
+    }
+  },
+  "2": {
+    "class_type": "ArtisticStyleCPU",
+    "inputs": {
+      "images": ["1", 0],
+      "style": "anime_shinkai",
+      "blend": 0.95,
+      "temporal_smooth": 0.28,
+      "max_side": 512,
+      "saturation": 1.18,
+      "contrast": 1.06
+    }
+  },
+  "3": {
+    "class_type": "VHS_VideoCombine",
+    "inputs": {
+      "images": ["2", 0],
+      "audio": ["1", 2],
+      "frame_rate": 24,
+      "loop_count": 0,
+      "filename_prefix": "comfy_artistic_cpu",
+      "format": "video/h264-mp4",
+      "pingpong": false,
+      "save_output": true
+    }
+  }
+}
