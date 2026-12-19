@@ -1,11 +1,11 @@
-﻿# para_aistudio
+# para_aistudio
 
 Curated source snapshot for reviewing the ComfyUI nodes and the Viral Seam Factory Kaggle module pipeline.
 
 ## Contents
 
 - comfyui/custom_nodes/: selected custom nodes for the requested ComfyUI-to-Kaggle conversion, including directly related Python and browser-side source.
-- iral_seam_factory/: the factory engine, control panel, module examples, conversion prompt, Kaggle worker scripts, and dependency lists.
+- `viral_seam_factory/`: the factory engine, control panel, module examples, conversion prompt, Kaggle worker scripts, and dependency lists.
 
 ## Exclusions
 
